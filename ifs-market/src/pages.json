@@ -9,38 +9,47 @@
     {
       "path": "pages/hall/index",
       "style": {
+        "navigationBarTitleText": "海运供需",
         "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/publish/index",
-      "style": {}
+      "style": {
+        "navigationBarTitleText": "发布"
+      }
     },
     {
       "path": "pages/my-listings/index",
       "style": {
+        "navigationBarTitleText": "我的发布",
         "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/contact-requests/index",
       "style": {
+        "navigationBarTitleText": "联系记录",
         "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/mine/index",
       "style": {
+        "navigationBarTitleText": "我的",
         "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/login/index",
-      "style": {}
+      "style": {
+        "navigationBarTitleText": "登录"
+      }
     }
   ],
   "globalStyle": {
-    "navigationStyle": "custom",
+    "navigationBarTextStyle": "black",
+    "navigationBarBackgroundColor": "#f5f7fb",
     "backgroundColor": "#f5f7fb"
   }
 }

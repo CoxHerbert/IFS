@@ -1,5 +1,4 @@
 <template>
-  <PageNavbar title="我的" />
   <view class="page">
     <view v-if="!logged" class="panel"><wd-button block icon="user" @click="login">登录 / 注册</wd-button></view>
     <template v-else>
@@ -59,7 +58,6 @@
 import {ref,computed} from 'vue'
 import {onShow} from '@dcloudio/uni-app'
 import BottomNav from '../../components/BottomNav.vue'
-import PageNavbar from '../../components/PageNavbar.vue'
 import {request,loadDialCodeDict,getDialCodeOptions} from '../../utils/api'
 
 const logged=ref(false),profile=ref({accountType:'personal',autoApproveContact:true}),editing=ref(false),saving=ref(false),passwordOpen=ref(false),passwordSaving=ref(false),feedbackOpen=ref(false),feedbackSaving=ref(false),feedbackContent=ref(''),feedbackCategory=ref('issue')

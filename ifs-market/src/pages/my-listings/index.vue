@@ -1,9 +1,8 @@
 <template>
-  <PageNavbar title="我的发布" />
   <view class="page">
     <view v-if="!logged" class="panel"><wd-button block icon="user" @click="login">登录 / 注册</wd-button></view>
     <template v-else>
-      <view class="row"><text class="muted">{{total}} 条信息</text></view>
+      <view class="row section-title">我的发布 <text class="muted">{{total}} 条</text></view>
       <view class="kind-tabs"><view v-for="opt in kindOptions" :key="opt.value" class="kind-tab" :class="{active:activeKind===opt.value}" @click="switchKind(opt.value)"><wd-icon :name="opt.value==='supply'?'layers':'goods'"/> {{opt.label}}</view></view>
       <view class="filter-row"><input v-model="filters.origin" class="filter-input" placeholder="起运港" confirm-type="search" @confirm="search"/><wd-icon name="arrow-right" color="#94a4b8"/><input v-model="filters.destination" class="filter-input" placeholder="目的港" confirm-type="search" @confirm="search"/><wd-button size="small" @click="search"><wd-icon name="search"/></wd-button></view>
       <view class="filter-row extra-filters"><picker :range="statusOptions" range-key="label" :value="statusIndex" @change="selectStatus"><view class="status-select"><wd-icon name="filter"/> {{selectedStatus.label}} <wd-icon name="arrow-down"/></view></picker><text class="muted" @click="resetFilters">重置</text></view>
@@ -22,7 +21,6 @@
 import {ref,reactive,computed} from 'vue'
 import {onShow,onPullDownRefresh} from '@dcloudio/uni-app'
 import BottomNav from '../../components/BottomNav.vue'
-import PageNavbar from '../../components/PageNavbar.vue'
 import ListingCard from '../../components/ListingCard.vue'
 import {request,queryString,statusLabel,loadKindDict,getKindOptions} from '../../utils/api'
 

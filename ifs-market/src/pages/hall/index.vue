@@ -1,4 +1,4 @@
-<template><PageNavbar brand/><view class="page">
+<template><view class="page">
  <view class="switch"><view v-for="opt in kindOptions" :key="opt.value" :class="{selected:query.kind===opt.value}" @click="switchKind(opt.value)">{{opt.label}}大厅</view></view>
  <view class="panel filters"><view class="row"><input v-model="query.origin" placeholder="起运港" class="port" @confirm="search"/><wd-icon name="arrow-right" color="#9aaec5"/><input v-model="query.destination" placeholder="目的港" class="port" @confirm="search"/><wd-button size="small" @click="search"><wd-icon name="search" /></wd-button></view><view class="row secondary"><text class="link" @click="filterOpen=!filterOpen"><wd-icon name="filter"/> 筛选</text><text class="muted" @click="query.sort=query.sort==='price'?'':'price';search()">{{query.sort==='price'?'价格 ↑':'最新发布'}} <wd-icon name="arrow-down"/></text></view><view v-if="filterOpen" class="filter-fields"><input v-model="query.maxPrice" type="digit" class="input" placeholder="最高价格 USD"/><picker mode="date" :value="query.sailing" @change="query.sailing=$event.detail.value"><view class="input"><wd-icon name="calendar"/> {{query.sailing || '最早船期'}}</view></picker><view class="row"><wd-button plain size="small" @click="reset">重置</wd-button><wd-button size="small" @click="search">应用</wd-button></view></view></view>
  <view class="row"><text class="muted">{{total}} 条{{getKindLabel(query.kind)}}</text><text class="muted">USD / 柜</text></view>
@@ -12,7 +12,6 @@
 import {ref,reactive} from 'vue'
 import {onLoad,onPullDownRefresh,onReachBottom} from '@dcloudio/uni-app'
 import BottomNav from '../../components/BottomNav.vue'
-import PageNavbar from '../../components/PageNavbar.vue'
 import ListingCard from '../../components/ListingCard.vue'
 import {request,queryString,loadKindDict,getKindLabel,getKindOptions} from '../../utils/api'
 const query=reactive({kind:'supply',origin:'宁波',destination:'',maxPrice:'',sailing:'',sort:'',pageNum:1,pageSize:20})

@@ -1,5 +1,4 @@
 <template>
-  <PageNavbar title="登录 / 注册" back />
   <view class="auth-page">
     <view class="auth-card">
       <view class="title">{{ register ? '创建账号' : '欢迎回来' }}</view>
@@ -37,7 +36,6 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { request } from '../../utils/api'
-import PageNavbar from '../../components/PageNavbar.vue'
 
 const register = ref(false)
 const busy = ref(false)
