@@ -24,3 +24,6 @@ selenium-debug.log
 
 package-lock.json
 yarn.lock
+
+!ifs-market/package-lock.json
+!ifs-portal/package-lock.json

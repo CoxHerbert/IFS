@@ -32,7 +32,7 @@ try {
         go mod download
         if ($LASTEXITCODE -ne 0) { throw 'go mod download failed.' }
 
-        go build -trimpath -ldflags='-s -w' -o $binaryPath .
+        go build -buildvcs=false -trimpath -ldflags='-s -w' -o $binaryPath .
         if ($LASTEXITCODE -ne 0) { throw 'Linux backend build failed.' }
     }
     finally {

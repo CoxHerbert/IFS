@@ -1,11 +1,10 @@
 import type { LedgerRecord } from './ledger'
+import * as XLSX from 'xlsx'
 
 type ImportSource = 'wechat' | 'alipay'
 type ParseResult = { records: LedgerRecord[]; skippedRows: number; source: ImportSource; detectedSource: ImportSource | null }
 type SheetRow = unknown[]
 type XLSXModule = typeof import('xlsx')
-let xlsxModule: XLSXModule | null = null
-async function getXLSX(): Promise<XLSXModule> { if (!xlsxModule) xlsxModule = await import('xlsx'); return xlsxModule }
 
 const aliases = {
   date: ['交易时间', '交易创建时间', '创建时间', '日期', '付款时间'],
@@ -52,7 +51,6 @@ function stableHash(value: string) {
 }
 
 export async function parseLedgerStatement(data: ArrayBuffer | Uint8Array, source: ImportSource | 'auto'): Promise<ParseResult> {
-  const XLSX = await getXLSX()
   const workbook = XLSX.read(data, { type: 'array', cellDates: true })
   const sheet = workbook.Sheets[workbook.SheetNames[0]]
   if (!sheet) throw new Error('账单文件中没有可读取的工作表')

@@ -57,23 +57,24 @@ func RowsToSysUserDMLList(rows [][]string) (list []*SysUserDML, str string, fail
 }
 
 type SysUserVo struct {
-	UserId      int64      `json:"userId,string" db:"user_id"`
-	UserName    string     `json:"userName" db:"user_name"`
-	NickName    string     `json:"nickName" db:"nick_name"`
-	Sex         string     `json:"sex" db:"sex"`
-	Status      string     `json:"status" db:"status"`
-	DelFlag     string     `json:"delFlag" db:"del_flag"`
-	LoginIp     string     `json:"loginIp" db:"login_ip"`
-	DeptId      *int64     `json:"deptId" db:"dept_id"`
-	LoginDate   *time.Time `json:"loginDate" db:"login_date"`
-	DeptName    *string    `json:"deptName" db:"dept_name"`
-	Leader      *string    `json:"leader" db:"leader"`
-	Email       *string    `json:"email" db:"email"`
-	Phonenumber *string    `json:"phonenumber"db:"phonenumber"`
-	Avatar      *string    `json:"avatar" db:"avatar"`
-	RoleId      *int64     `json:"roleId" db:"role_id"`
-	Remark      *string    `json:"remark" db:"remark"`
-	Roles       []*SysRole
+	UserId             int64      `json:"userId,string" db:"user_id"`
+	UserName           string     `json:"userName" db:"user_name"`
+	NickName           string     `json:"nickName" db:"nick_name"`
+	Sex                string     `json:"sex" db:"sex"`
+	Status             string     `json:"status" db:"status"`
+	DelFlag            string     `json:"delFlag" db:"del_flag"`
+	LoginIp            string     `json:"loginIp" db:"login_ip"`
+	DeptId             *int64     `json:"deptId" db:"dept_id"`
+	LoginDate          *time.Time `json:"loginDate" db:"login_date"`
+	DeptName           *string    `json:"deptName" db:"dept_name"`
+	Leader             *string    `json:"leader" db:"leader"`
+	Email              *string    `json:"email" db:"email"`
+	Phonenumber        *string    `json:"phonenumber"db:"phonenumber"`
+	RegistrationSource string     `json:"registrationSource" db:"registration_source"`
+	Avatar             *string    `json:"avatar" db:"avatar"`
+	RoleId             *int64     `json:"roleId" db:"role_id"`
+	Remark             *string    `json:"remark" db:"remark"`
+	Roles              []*SysRole
 	commonModels.BaseEntity
 }
 
@@ -85,7 +86,7 @@ type SysUserVo struct {
 //sysUser.Status = row[5]
 
 func SysUserImportTemplate() (row []string) {
-	row=[]string{"登录名称(*)", "用户姓名(*)", "用户邮箱", "手机号码", "用户性别(0男 1女)", "帐号状态(0正常 1停用)","*号为必填项"}
+	row = []string{"登录名称(*)", "用户姓名(*)", "用户邮箱", "手机号码", "用户性别(0男 1女)", "帐号状态(0正常 1停用)", "*号为必填项"}
 	return
 }
 

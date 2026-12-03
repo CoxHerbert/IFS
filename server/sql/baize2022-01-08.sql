@@ -546,6 +546,7 @@ CREATE TABLE `sys_user`  (
   `user_name` varchar(30) CHARACTER SET utf8 COLLATE utf8_unicode_ci NOT NULL COMMENT '用户账号',
   `nick_name` varchar(30) CHARACTER SET utf8 COLLATE utf8_unicode_ci NOT NULL COMMENT '用户昵称',
   `user_type` varchar(2) CHARACTER SET utf8 COLLATE utf8_unicode_ci NULL DEFAULT '00' COMMENT '用户类型（00系统用户）',
+  `registration_source` varchar(20) CHARACTER SET utf8 COLLATE utf8_unicode_ci NOT NULL DEFAULT 'admin' COMMENT '注册来源（admin管理端 market海运用户端）',
   `email` varchar(50) CHARACTER SET utf8 COLLATE utf8_unicode_ci NULL DEFAULT '' COMMENT '用户邮箱',
   `phonenumber` varchar(11) CHARACTER SET utf8 COLLATE utf8_unicode_ci NULL DEFAULT '' COMMENT '手机号码',
   `sex` char(1) CHARACTER SET utf8 COLLATE utf8_unicode_ci NULL DEFAULT '0' COMMENT '用户性别（0男 1女 2未知）',
@@ -567,8 +568,8 @@ CREATE TABLE `sys_user`  (
 -- ----------------------------
 -- Records of sys_user
 -- ----------------------------
-INSERT INTO `sys_user` VALUES (1, 103, 'admin', '白泽', '00', 'ry@163.com', '15888888887', '0', '', '$2a$10$7JB720yubVSZvUI0rEqK/.VqGOZTH.ulu33dHOiBE8ByOhJIrdAu2', '0', '0', '127.0.0.1', '2021-12-05 14:13:05', 'admin', '2021-08-15 12:02:05', 'admin', '2021-10-24 09:53:19', '管理员');
-INSERT INTO `sys_user` VALUES (2, 105, 'ry', '白泽', '00', 'ry@qq.com', '15666666666', '1', '', '$2a$14$PQ63c/0oXVHP/2tBT.1O3OCSfjbIpHFlNIgT3VwxxTvPCP7OXP5Oy', '0', '0', '127.0.0.1', '2021-08-15 23:42:47', 'admin', '2021-08-15 12:02:05', 'admin', '2021-11-14 15:55:36', '测试员');
+INSERT INTO `sys_user` VALUES (1, 103, 'admin', '白泽', '00', 'admin', 'ry@163.com', '15888888887', '0', '', '$2a$10$7JB720yubVSZvUI0rEqK/.VqGOZTH.ulu33dHOiBE8ByOhJIrdAu2', '0', '0', '127.0.0.1', '2021-12-05 14:13:05', 'admin', '2021-08-15 12:02:05', 'admin', '2021-10-24 09:53:19', '管理员');
+INSERT INTO `sys_user` VALUES (2, 105, 'ry', '白泽', '00', 'admin', 'ry@qq.com', '15666666666', '1', '', '$2a$14$PQ63c/0oXVHP/2tBT.1O3OCSfjbIpHFlNIgT3VwxxTvPCP7OXP5Oy', '0', '0', '127.0.0.1', '2021-08-15 23:42:47', 'admin', '2021-08-15 12:02:05', 'admin', '2021-11-14 15:55:36', '测试员');
 
 -- ----------------------------
 -- Table structure for sys_user_post

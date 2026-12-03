@@ -44,3 +44,5 @@
 3. 业务执行优先看 [出货计划与出货查询](freight-shipment.md)、[收款与付款管理](freight-payment.md) 和 [消息通知](notification-center.md)。
 4. 涉及智能助手时，看 [IFS Agent](ifs-agent.md)。
 5. 做新能力设计时，再看 [智能出货工具需求说明](shipment-tool-requirements.md)。
+
+- [海运供需撮合](ocean-market.md)

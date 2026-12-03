@@ -1,5 +1,11 @@
 # 前端运行配置
 
+> 2026-12-03：`ifs-portal` 已替换为 Vue 3 + Ant Design Vue 海运供需门户。当前配置见
+> `ifs-portal/.env.example` 和 `ifs-portal/vite.config.js`，使用 `VITE_API_BASE=/api`，
+> 请求 `/api/market/...` 并代理到后端 `/market/...`。生产部署参见
+> `deploy/nginx/ifs.conf`；构建命令为 `npm run build`，产物位于
+> `dist`。微信小程序保留在 `ifs-market`。下文门户 `/portal-api`、Agent 和 CMS 约定为原门户的历史记录。
+
 ## 目标
 
 本文档记录后台管理系统 `baize-ui` 与门户工程 `portal-ui` 的前端运行时前缀、开发代理和静态资源约定。

@@ -90,6 +90,11 @@
             <vxe-column v-if="columns[2].visible" field="nickName" title="用户昵称" min-width="140" align="center" />
             <vxe-column v-if="columns[3].visible" field="deptName" title="部门" min-width="160" align="center" />
             <vxe-column v-if="columns[4].visible" field="phonenumber" title="手机号码" width="140" align="center" />
+            <vxe-column v-if="columns[7].visible" field="registrationSource" title="注册端" width="120" align="center">
+              <template #default="{ row }">
+                <a-tag :color="row.registrationSource === 'market' ? 'blue' : 'default'">{{ row.registrationSource === 'market' ? '用户端' : '管理端' }}</a-tag>
+              </template>
+            </vxe-column>
             <vxe-column v-if="columns[5].visible" field="status" title="状态" width="110" align="center">
               <template #default="{ row }">
                 <a-switch
@@ -325,7 +330,8 @@ const columns = ref([
   { key: 3, label: "部门", visible: true },
   { key: 4, label: "手机号码", visible: true },
   { key: 5, label: "状态", visible: true },
-  { key: 6, label: "创建时间", visible: true }
+  { key: 6, label: "创建时间", visible: true },
+  { key: 7, label: "注册端", visible: true }
 ]);
 
 const queryParams = reactive({

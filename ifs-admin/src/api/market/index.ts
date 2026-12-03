@@ -1,0 +1,16 @@
+import request from '@/utils/request'
+export const listings = (params: object) => request({ url: '/market/admin/listings', params })
+export const review = (id: number, status: string) => request({ url: `/market/admin/listings/${id}/status`, method: 'put', data: { status } })
+export const reports = (params: object) => request({ url: '/market/admin/reports', params })
+export const resolve = (id: number, status: string) => request({ url: `/market/admin/reports/${id}`, method: 'put', data: { status } })
+export const accounts = (params: object) => request({ url: '/market/admin/accounts', params })
+export const verify = (id: number, status: string) => request({ url: `/market/admin/accounts/${id}/verify`, method: 'put', data: { status } })
+
+export const withdrawReport = (id: number) => request({ url: `/market/admin/reports/${id}/withdraw`, method: "put" })
+export const contactRequests = (params: object) => request({ url: '/market/admin/contact-requests', params })
+export const userContactRequests = (params: object) => request({ url: '/market/contact-requests', params })
+export const reviewContactRequest = (id: number, status: string) => request({ url: `/market/admin/contact-requests/${id}`, method: 'put', data: { status } })
+export const getContactRequestSettings = () => request({ url: '/market/admin/contact-requests/settings' })
+export const setContactRequestMode = (mode: string) => request({ url: '/market/admin/contact-requests/settings', method: 'put', data: { mode } })
+export const feedback = (params: object) => request({ url: '/market/admin/feedback', params })
+export const reviewFeedback = (id: number, status: string) => request({ url: `/market/admin/feedback/${id}`, method: 'put', data: { status } })

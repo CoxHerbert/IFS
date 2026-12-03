@@ -47,6 +47,11 @@ func Login(c *gin.Context) {
 		logininfor.Msg = login.Username + " 用户不存在"
 		bzc.Waring("用户不存在/密码错误")
 		return
+	} else if user.RegistrationSource == "market" {
+		logininfor.Status = 1
+		logininfor.Msg = login.Username + " 请使用海运供需用户端登录"
+		bzc.Waring("请使用海运供需用户端登录")
+		return
 	} else if userStatus.Deleted == user.DelFlag {
 		logininfor.Status = 1
 		logininfor.Msg = login.Username + " 已被删除"

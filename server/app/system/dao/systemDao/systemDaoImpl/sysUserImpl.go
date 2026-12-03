@@ -138,7 +138,7 @@ func (userDao *sysUserDao) UpdateUser(sysUser *systemModels.SysUserDML, tx ...da
 }
 
 func (userDao *sysUserDao) SelectUserByUserName(userName string) (loginUser *loginModels.User) {
-	sqlStr := `select u.user_id, u.dept_id, u.user_name, u.nick_name, u.email, u.avatar, u.phonenumber, u.password, u.sex, u.status, u.del_flag, u.login_ip, u.login_date,u.remark, u.create_time,
+	sqlStr := `select u.user_id, u.dept_id, u.user_name, u.nick_name, u.email, u.avatar, u.phonenumber, u.password, u.sex, u.status, u.del_flag, u.registration_source, u.login_ip, u.login_date,u.remark, u.create_time,
          d.parent_id, d.dept_name
         from sys_user u
 		    left join sys_dept d on u.dept_id = d.dept_id
@@ -175,7 +175,7 @@ func (userDao *sysUserDao) SelectUserById(userId int64) (sysUser *systemModels.S
 }
 
 func (userDao *sysUserDao) SelectUserList(user *systemModels.SysUserDQL) (sysUserList []*systemModels.SysUserVo, total *int64) {
-	sql := "select u.user_id, u.dept_id, u.nick_name, u.user_name, u.email, u.avatar, u.phonenumber, u.sex, u.status, u.del_flag, u.login_ip, u.login_date, u.create_by, u.create_time, u.remark, d.dept_name, d.leader"
+	sql := "select u.user_id, u.dept_id, u.nick_name, u.user_name, u.email, u.avatar, u.phonenumber, u.sex, u.status, u.del_flag, u.registration_source, u.login_ip, u.login_date, u.create_by, u.create_time, u.remark, d.dept_name, d.leader"
 
 	whereSql := ` from sys_user u left join sys_dept d on u.dept_id = d.dept_id where u.del_flag = '0'`
 	if user.UserName != "" {

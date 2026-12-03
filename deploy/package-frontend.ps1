@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('admin', 'portal', 'ledger', 'all')]
+    [ValidateSet('admin', 'portal', 'ledger', 'market', 'all')]
     [string]$Target = 'all'
 )
 
@@ -11,22 +11,36 @@ function Build-Frontend([string]$Name) {
     $projectDir = Join-Path $repoRoot "ifs-$Name"
     Push-Location $projectDir
     try {
-        if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) {
-            throw 'pnpm is required. Install pnpm and retry.'
+        $packageManager = if ($Name -in @('portal', 'market')) { 'npm' } else { 'pnpm' }
+        if (-not (Get-Command $packageManager -ErrorAction SilentlyContinue)) {
+            throw "$packageManager is required. Install it and retry."
         }
         $previousCi = $env:CI
         try {
             $env:CI = 'true'
-            pnpm install --frozen-lockfile
+            if ($Name -in @('portal', 'market')) {
+                npm ci
+            } else {
+                pnpm install --frozen-lockfile
+            }
             $installExitCode = $LASTEXITCODE
         }
         finally {
             $env:CI = $previousCi
         }
-        if ($installExitCode -ne 0) { throw "pnpm install failed for ifs-$Name" }
+        if ($installExitCode -ne 0) { throw "$packageManager install failed for ifs-$Name" }
+
+        if ($Name -eq 'portal') {
+            npm run typecheck
+        }
+        if ($LASTEXITCODE -ne 0) { throw "Type check failed for ifs-$Name" }
 
         if ($Name -eq 'admin') {
             pnpm run build:prod
+        } elseif ($Name -eq 'portal') {
+            npm run build
+        } elseif ($Name -eq 'market') {
+            npm run build:h5
         } elseif ($Name -eq 'ledger') {
             pnpm run build:h5
         } else {
@@ -34,7 +48,7 @@ function Build-Frontend([string]$Name) {
         }
         if ($LASTEXITCODE -ne 0) { throw "Build failed for ifs-$Name" }
 
-        $distDir = if ($Name -eq 'ledger') {
+        $distDir = if ($Name -in @('ledger', 'market')) {
             Join-Path $projectDir 'dist/build/h5'
         } else {
             Join-Path $projectDir 'dist'
@@ -81,3 +95,4 @@ function Build-Frontend([string]$Name) {
 if ($Target -eq 'all' -or $Target -eq 'admin') { Build-Frontend 'admin' }
 if ($Target -eq 'all' -or $Target -eq 'portal') { Build-Frontend 'portal' }
 if ($Target -eq 'all' -or $Target -eq 'ledger') { Build-Frontend 'ledger' }
+if ($Target -eq 'all' -or $Target -eq 'market') { Build-Frontend 'market' }
