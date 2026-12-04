@@ -107,15 +107,15 @@
 </template>
 <script setup lang="ts">
 
-import PageIntro from "../../components/PageIntro.vue";
+import PageIntro from "@/components/PageIntro.vue";
 import { message, Modal } from "ant-design-vue";
-import { storage } from "../../utils/storage";
-import router from "../../router/index";
+import { storage } from "@/utils/storage";
+import router from "@/router/index";
 
 import { ref, computed } from "vue";
 import { onMounted } from "vue";
-import type { MarketProfile } from "../../types/market";
-import { request, loadDialCodeDict, getDialCodeOptions } from "../../utils/api";
+import type { MarketProfile } from "@/types/market";
+import { request, loadDialCodeDict, getDialCodeOptions } from "@/utils/api";
 
 const logged = ref(false),
   profile = ref<MarketProfile>({ accountType: "personal" }),
@@ -286,3 +286,4 @@ onMounted(async () => {
 });
 
 </script>
+

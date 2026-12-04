@@ -16,9 +16,10 @@
 import { computed } from "vue";
 import { useRoute } from "vue-router";
 import zhCN from "ant-design-vue/es/locale/zh_CN";
-import SiteNav from "./components/SiteNav.vue";
-import { useAuthStore } from "./stores/auth";
+import SiteNav from "@/components/SiteNav.vue";
+import { useAuthStore } from "@/stores/auth";
 const auth = useAuthStore(); void auth;
 const route = useRoute(),
   isLogin = computed(() => route.path === "/pages/login/index");
 </script>
+

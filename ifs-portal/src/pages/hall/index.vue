@@ -73,19 +73,19 @@
 </template>
 <script setup lang="ts">
 
-import PageIntro from "../../components/PageIntro.vue";
+import PageIntro from "@/components/PageIntro.vue";
 
 import { ref, reactive } from "vue";
 import { onMounted } from "vue";
-import ListingCard from "../../components/ListingCard.vue";
-import type { Listing } from "../../types/market";
+import ListingCard from "@/components/ListingCard.vue";
+import type { Listing } from "@/types/market";
 import {
   request,
   queryString,
   loadKindDict,
   getKindLabel,
   getKindOptions,
-} from "../../utils/api";
+} from "@/utils/api";
 const query = reactive({
   kind: "supply",
   origin: "宁波",
@@ -148,3 +148,4 @@ onMounted(async () => {
 });
 
 </script>
+

@@ -8,21 +8,24 @@
  <view v-if="loading" class="empty">加载中…</view><view v-else-if="rows.length<total&&!error" class="empty link" @click="loadMore">加载更多 <wd-icon name="arrow-down"/></view>
  <view class="muted boundary">仅供信息联系 · 不提供订舱及收款</view><BottomNav active="hall"/>
 </view></template>
-<script setup>
+<script setup lang="ts">
 import {ref,reactive} from 'vue'
 import {onLoad,onPullDownRefresh,onReachBottom} from '@dcloudio/uni-app'
-import BottomNav from '../../components/BottomNav.vue'
-import ListingCard from '../../components/ListingCard.vue'
-import {request,queryString,loadKindDict,getKindLabel,getKindOptions} from '../../utils/api'
-const query=reactive({kind:'supply',origin:'宁波',destination:'',maxPrice:'',sailing:'',sort:'',pageNum:1,pageSize:20})
-const rows=ref([]),total=ref(0),loading=ref(false),error=ref(false),filterOpen=ref(false)
+import BottomNav from '@/components/BottomNav.vue'
+import ListingCard from '@/components/ListingCard.vue'
+import { marketApi } from '@/api/index'
+import {loadKindDict,getKindLabel,getKindOptions} from '@/utils/market'
+import type { Listing, ListingKind, ListingQuery } from '@/types/market'
+const query=reactive<ListingQuery>({kind:'supply',origin:'宁波',destination:'',maxPrice:'',sailing:'',sort:'',pageNum:1,pageSize:20})
+const rows=ref<Listing[]>([]),total=ref(0),loading=ref(false),error=ref(false),filterOpen=ref(false)
 const kindOptions=ref(getKindOptions())
 let sequence=0
-async function load(append=false){const seq=++sequence;loading.value=true;error.value=false;try{const r=await request('/listings?'+queryString(query));if(seq!==sequence)return;rows.value=append?[...rows.value,...r.rows]:r.rows;total.value=r.total}catch{if(seq===sequence){error.value=true;if(!append)rows.value=[];else query.pageNum--}}finally{if(seq===sequence)loading.value=false;uni.stopPullDownRefresh()}}
+async function load(append=false):Promise<void>{const seq=++sequence;loading.value=true;error.value=false;try{const r=await marketApi.listings(query);if(seq!==sequence)return;rows.value=append?[...rows.value,...r.rows]:r.rows;total.value=r.total}catch{if(seq===sequence){error.value=true;if(!append)rows.value=[];else query.pageNum=Math.max(1,(query.pageNum||1)-1)}}finally{if(seq===sequence)loading.value=false;uni.stopPullDownRefresh()}}
 function search(){query.pageNum=1;load()}
-function switchKind(kind){query.kind=kind;search()}
+function switchKind(kind:ListingKind){query.kind=kind;search()}
 function reset(){Object.assign(query,{maxPrice:'',sailing:'',sort:''});search()}
 function loadMore(){if(!loading.value&&rows.value.length<total.value){query.pageNum++;load(true)}}
 onLoad(async()=>{await loadKindDict();kindOptions.value=getKindOptions();search()});onPullDownRefresh(search);onReachBottom(loadMore)
 </script>
 <style scoped>.switch{display:flex;background:#e9eef5;padding:8rpx;border-radius:18rpx;margin-bottom:24rpx}.switch>view{flex:1;text-align:center;padding:22rpx;font-size:29rpx;color:#6e839c}.switch .selected{background:white;border-radius:14rpx;color:#246bdb;font-weight:700;box-shadow:0 4rpx 10rpx #1b477a0a}.port{width:34%;font-size:29rpx;font-weight:600}.secondary{border-top:1px solid #edf1f5;margin-top:24rpx;padding-top:22rpx;font-size:25rpx}.filter-fields{display:flex;flex-direction:column;gap:18rpx;margin-top:24rpx}.boundary{text-align:center;margin:40rpx 0}</style>
+

@@ -162,10 +162,10 @@
 </template>
 <script setup lang="ts">
 
-import PageIntro from "../../components/PageIntro.vue";
+import PageIntro from "@/components/PageIntro.vue";
 import { message } from "ant-design-vue";
-import { storage } from "../../utils/storage";
-import router from "../../router/index";
+import { storage } from "@/utils/storage";
+import router from "@/router/index";
 
 import { reactive, ref } from "vue";
 import { onMounted } from "vue";
@@ -174,8 +174,8 @@ import {
   signedIn,
   loadKindDict,
   getKindOptions,
-} from "../../utils/api";
-import { parseFreightText } from "../../utils/freight-import";
+} from "@/utils/api";
+import { parseFreightText } from "@/utils/freight-import";
 const date = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const today = date(new Date()),
@@ -325,3 +325,4 @@ const disabledExpiry = (current: {format: (pattern:string)=>string}) =>
   current.format("YYYY-MM-DD") > maxExpiry;
 
 </script>
+

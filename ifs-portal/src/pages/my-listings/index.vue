@@ -75,12 +75,12 @@
 </template>
 <script setup lang="ts">
 
-import type { Listing } from "../../types/market";
-import ListingCard from "../../components/ListingCard.vue";
-import PageIntro from "../../components/PageIntro.vue";
+import type { Listing } from "@/types/market";
+import ListingCard from "@/components/ListingCard.vue";
+import PageIntro from "@/components/PageIntro.vue";
 import { Modal } from "ant-design-vue";
-import { storage } from "../../utils/storage";
-import router from "../../router/index";
+import { storage } from "@/utils/storage";
+import router from "@/router/index";
 
 import { ref, reactive } from "vue";
 import { onMounted } from "vue";
@@ -90,7 +90,7 @@ import {
   statusLabel,
   loadKindDict,
   getKindOptions,
-} from "../../utils/api";
+} from "@/utils/api";
 
 const logged = ref(false),
   rows = ref<Listing[]>([]),
@@ -179,3 +179,4 @@ onMounted(async () => {
 });
 
 </script>
+

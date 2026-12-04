@@ -17,37 +17,42 @@
   </view>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import {ref,reactive,computed} from 'vue'
 import {onShow,onPullDownRefresh} from '@dcloudio/uni-app'
-import BottomNav from '../../components/BottomNav.vue'
-import ListingCard from '../../components/ListingCard.vue'
-import {request,queryString,statusLabel,loadKindDict,getKindOptions} from '../../utils/api'
+import BottomNav from '@/components/BottomNav.vue'
+import ListingCard from '@/components/ListingCard.vue'
+import {marketApi} from '@/api/index'
+import {statusLabel,loadKindDict,getKindOptions} from '@/utils/market'
+import pinia from '@/stores/index'
+import { useAuthStore } from '@/stores/auth'
+import type { DictOption, Listing, ListingStatus } from '@/types/market'
 
-const logged=ref(false),rows=ref([]),total=ref(0),loading=ref(false),error=ref(false)
-const kindOptions=ref(getKindOptions()),activeKind=ref('supply')
+const auth = useAuthStore(pinia)
+const logged=ref(false),rows=ref<Listing[]>([]),total=ref(0),loading=ref(false),error=ref(false)
+const kindOptions=ref<DictOption[]>(getKindOptions()),activeKind=ref<'supply'|'demand'>('supply')
 const filters=reactive({origin:'',destination:'',status:''})
-const statusOptions=[{label:'全部状态',value:''},{label:'展示中',value:'active'},{label:'待审核',value:'pending'},{label:'已下架',value:'withdrawn'},{label:'已驳回',value:'rejected'},{label:'已过期',value:'expired'}]
-const selectedStatus=ref(statusOptions[0]),statusIndex=computed(()=>Math.max(0,statusOptions.findIndex(item=>item.value===filters.status)))
+const statusOptions: {label:string;value:''|ListingStatus}[]=[{label:'全部状态',value:''},{label:'展示中',value:'active'},{label:'待审核',value:'pending'},{label:'已下架',value:'withdrawn'},{label:'已驳回',value:'rejected'},{label:'已过期',value:'expired'}]
+const selectedStatus=ref(statusOptions[0]!),statusIndex=computed(()=>Math.max(0,statusOptions.findIndex(item=>item.value===filters.status)))
 let page=1
 function login(){uni.navigateTo({url:'/pages/login/index'})}
-async function load(append=false){
-  logged.value=!!uni.getStorageSync('market-token')
+async function load(append=false):Promise<void>{
+  logged.value=auth.isLoggedIn
   if(!logged.value){uni.stopPullDownRefresh();return}
   if(loading.value)return
   loading.value=true;error.value=false;if(!append)page=1
   try{
-    const result=await request('/mine?'+queryString({pageSize:20,pageNum:page,kind:activeKind.value,origin:filters.origin,destination:filters.destination,status:filters.status}))
+    const result=await marketApi.mine({pageSize:20,pageNum:page,kind:activeKind.value,origin:filters.origin,destination:filters.destination,status:filters.status})
     rows.value=append?[...rows.value,...result.rows]:result.rows;total.value=result.total
   }catch{error.value=true;if(append)page--}finally{loading.value=false;uni.stopPullDownRefresh()}
 }
-function search(){load()}
-function switchKind(value){if(activeKind.value!==value){activeKind.value=value;load()}}
-function selectStatus(e){selectedStatus.value=statusOptions[Number(e.detail.value)]||statusOptions[0];filters.status=selectedStatus.value.value;load()}
+function search():void{load()}
+function switchKind(value:'supply'|'demand'):void{if(activeKind.value!==value){activeKind.value=value;load()}}
+function selectStatus(event:{detail:{value:number|string}}):void{selectedStatus.value=statusOptions[Number(event.detail.value)]||statusOptions[0]!;filters.status=selectedStatus.value.value;load()}
 function resetFilters(){filters.origin='';filters.destination='';filters.status='';selectedStatus.value=statusOptions[0];load()}
-function more(){if(!loading.value&&rows.value.length<total.value){page++;load(true)}}
-function edit(item){uni.setStorageSync('market-edit',item);uni.reLaunch({url:'/pages/publish/index'})}
-function withdraw(item){uni.showModal({title:'下架信息？',success:async({confirm})=>{if(confirm){try{await request(`/listings/${item.id}`,'DELETE');load()}catch{}}}})}
+function more():void{if(!loading.value&&rows.value.length<total.value){page++;load(true)}}
+function edit(item:Listing):void{uni.setStorageSync('market-edit',item);uni.reLaunch({url:'/pages/publish/index'})}
+function withdraw(item:Listing):void{uni.showModal({title:'下架信息？',success:async({confirm})=>{if(confirm){try{await marketApi.withdrawListing(item.id);load()}catch{}}}})}
 onShow(async()=>{await loadKindDict();kindOptions.value=getKindOptions();if(!kindOptions.value.some(item=>item.value===activeKind.value))activeKind.value=kindOptions.value[0]?.value||'supply';load()})
 onPullDownRefresh(load)
 </script>
@@ -55,3 +60,4 @@ onPullDownRefresh(load)
 <style scoped>
 .section-title{font-size:32rpx;font-weight:700}.kind-tabs{display:flex;gap:16rpx;margin:22rpx 0 16rpx}.kind-tab{flex:1;display:flex;align-items:center;justify-content:center;gap:10rpx;background:#fff;border-radius:16rpx;padding:20rpx;font-size:27rpx;color:#6e839c}.kind-tab.active{background:#eaf2ff;color:#246bdb;font-weight:700}.filter-row{display:flex;align-items:center;gap:14rpx;background:#fff;border-radius:16rpx;padding:16rpx 20rpx;margin-bottom:12rpx}.filter-input{flex:1;min-width:0;font-size:25rpx}.extra-filters{justify-content:space-between;background:transparent;padding:8rpx 4rpx}.status-select{display:flex;align-items:center;gap:8rpx;color:#58708c;font-size:24rpx}
 </style>
+

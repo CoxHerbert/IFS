@@ -24,8 +24,8 @@ import {
   Tag,
 } from "ant-design-vue";
 import "ant-design-vue/dist/reset.css";
-import App from "./App.vue";
-import router from "./router/index";
+import App from "@/App.vue";
+import router from "@/router/index";
 import { createPinia } from "pinia";
 import "./style.css";
 const app = createApp(App).use(createPinia()).use(router);
@@ -55,3 +55,4 @@ for (const component of [
 ])
   app.use(component);
 app.mount("#app");
+

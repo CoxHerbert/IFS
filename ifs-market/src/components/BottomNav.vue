@@ -13,12 +13,13 @@
   </wd-tabbar>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 
-const props = defineProps({ active: { type: String, required: true } })
+interface NavItem { key: string; label: string; icon: string }
+const props = defineProps<{ active: string }>()
 const selected = ref(props.active)
-const items = [
+const items: NavItem[] = [
   { key: 'hall', label: '大厅', icon: 'home' },
   { key: 'my-listings', label: '我的发布', icon: 'layers' },
   { key: 'publish', label: '发布', icon: 'add' },
@@ -26,7 +27,8 @@ const items = [
   { key: 'mine', label: '我的', icon: 'user' }
 ]
 
-function open({ value }) {
+function open(event: { value: string }) {
+  const { value } = event
   if (value && value !== props.active) uni.reLaunch({ url: `/pages/${value}/index` })
 }
 </script>

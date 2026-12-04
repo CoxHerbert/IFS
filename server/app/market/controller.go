@@ -65,12 +65,14 @@ func dbError(c *gin.Context)           { baizeContext.NewBaiZeContext(c).BzError
 func RegisterRoutes(r *gin.RouterGroup) {
 	p := r.Group("/market")
 	p.GET("/auth/captcha", GetCaptcha)
+	p.POST("/auth/wechat", authLimit, wechatLogin)
 	p.POST("/auth/:action", authLimit, authenticate)
 	p.GET("/dict/kinds", dictKinds)
 	p.GET("/dict/phone-codes", phoneDialCodes)
 	p.GET("/listings", list)
 	u := p.Group("")
 	u.Use(AuthMiddleware())
+	u.POST("/wechat/phone", bindWechatPhone)
 	u.GET("/mine", list)
 	u.GET("/profile", profile)
 	u.PUT("/profile", saveProfile)
@@ -322,6 +324,7 @@ type Profile struct {
 	Contact            string `db:"contact" json:"contact" binding:"max=60"`
 	Wechat             string `db:"wechat" json:"wechat" binding:"max=60"`
 	Phone              string `db:"phone" json:"phone"`
+	WechatPhone        string `db:"wechat_phone" json:"wechatPhone"`
 	License            string `db:"license" json:"license" binding:"max=40"`
 	Verification       string `db:"verification" json:"verification"`
 	AutoApproveContact bool   `db:"auto_approve_contact" json:"autoApproveContact"`
@@ -330,7 +333,7 @@ type Profile struct {
 func profile(c *gin.Context) {
 	id, _ := accountID(c)
 	var v Profile
-	if e := datasource.GetMasterDb().Get(&v, "SELECT account_type,company,contact,wechat,phone,license,verification,auto_approve_contact FROM market_account WHERE id=?", id); e != nil {
+	if e := datasource.GetMasterDb().Get(&v, "SELECT account_type,company,contact,wechat,phone,wechat_phone,license,verification,auto_approve_contact FROM market_account WHERE id=?", id); e != nil {
 		dbError(c)
 		return
 	}
@@ -705,7 +708,7 @@ func accounts(c *gin.Context) {
 		ID int64 `db:"id" json:"id"`
 		Profile
 	}{}
-	if e := datasource.GetMasterDb().Select(&rows, "SELECT id,auto_approve_contact,account_type,company,contact,wechat,phone,license,verification FROM market_account ORDER BY id DESC LIMIT ? OFFSET ?", size, offset); e != nil {
+	if e := datasource.GetMasterDb().Select(&rows, "SELECT id,auto_approve_contact,account_type,company,contact,wechat,phone,wechat_phone,license,verification FROM market_account ORDER BY id DESC LIMIT ? OFFSET ?", size, offset); e != nil {
 		dbError(c)
 		return
 	}

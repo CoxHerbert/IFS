@@ -2,15 +2,22 @@
   <view class="dict-echo" :class="tagClass"><slot :label="label">{{ label }}</slot></view>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
-import { getKindLabel, getKindOptions } from '../utils/api'
+import { getKindLabel, getKindOptions } from '@/utils/market'
+import type { DictOption } from '@/types/market'
 
-const props = defineProps({
-  dictType: { type: String, default: 'market_listing_kind' },
-  value: { type: [String, Number], default: '' },
-  options: { type: Array, default: null },
-  fallback: { type: String, default: '' }
+interface Props {
+  dictType?: string
+  value?: string | number
+  options?: DictOption[] | null
+  fallback?: string
+}
+const props = withDefaults(defineProps<Props>(), {
+  dictType: 'market_listing_kind',
+  value: '',
+  options: null,
+  fallback: ''
 })
 
 const entry = computed(() => {
@@ -30,3 +37,4 @@ const tagClass = computed(() => `tag-${entry.value?.tag ?? entry.value?.listClas
 .dict-echo{display:inline-flex;align-items:center;padding:6rpx 14rpx;border-radius:10rpx;font-size:22rpx;line-height:1.4;background:#edf2f7;color:#718096;white-space:nowrap}
 .tag-blue{background:#eaf2ff;color:#246bdb}.tag-orange{background:#fff3e8;color:#e78324}.tag-green{background:#e8f7ef;color:#24955b}.tag-red,.tag-danger{background:#fff0ef;color:#d95757}
 </style>
+

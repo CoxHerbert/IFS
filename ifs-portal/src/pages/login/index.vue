@@ -77,11 +77,11 @@
 <script setup lang="ts">
 
 import { message } from "ant-design-vue";
-import { storage } from "../../utils/storage";
-import router from "../../router/index";
+import { storage } from "@/utils/storage";
+import router from "@/router/index";
 
 import { ref, reactive, onMounted } from "vue";
-import { request } from "../../utils/api";
+import { request } from "@/utils/api";
 
 const register = ref(false);
 const busy = ref(false);
@@ -153,3 +153,4 @@ async function submit() {
 onMounted(loadCaptcha);
 
 </script>
+

@@ -83,8 +83,8 @@
 import { ref } from "vue";
 import { message } from "ant-design-vue";
 import { CalendarOutlined, CheckCircleFilled } from "@ant-design/icons-vue";
-import { request, signedIn } from "../utils/api";
-import DictEcho from "./DictEcho.vue";
+import { request, signedIn } from "@/utils/api";
+import DictEcho from "@/components/DictEcho.vue";
 const props = defineProps({
   item: { type: Object, required: true },
   mine: Boolean,
@@ -134,3 +134,4 @@ async function reportItem() {
 }
 
 </script>
+
