@@ -20,9 +20,6 @@
     "skipLibCheck": true,
     "baseUrl": ".",
     "paths": {
-      "@img/*": [
-        "src/static/images/*"
-      ],
       "@/*": [
         "src/*"
       ]
@@ -32,5 +29,8 @@
     "src/**/*.ts",
     "src/**/*.d.ts"
   ],
-  "exclude": ["node_modules", "vite.config.ts"]
+  "exclude": [
+    "node_modules",
+    "vite.config.ts"
+  ]
 }
