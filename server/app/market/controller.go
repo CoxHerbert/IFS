@@ -23,11 +23,12 @@ type Listing struct {
 	ID          int64    `db:"id" json:"id"`
 	AccountID   int64    `db:"account_id" json:"accountId"`
 	Kind        string   `db:"kind" json:"kind" binding:"required,oneof=supply demand"`
+	CargoType   string   `db:"cargo_type" json:"cargoType"`
 	Origin      string   `db:"origin" json:"origin" binding:"required,max=60"`
 	Destination string   `db:"destination" json:"destination" binding:"required,max=60"`
 	Carrier     string   `db:"carrier" json:"carrier" binding:"max=60"`
 	Container   string   `db:"container" json:"container" binding:"required,oneof=20GP 40GP 40HQ"`
-	Quantity    int      `db:"quantity" json:"quantity" binding:"required,min=1,max=9999"`
+	Quantity    float64  `db:"quantity" json:"quantity" binding:"required,gt=0,lte=999999999"`
 	Price       *float64 `db:"price" json:"price"`
 	Sailing     string   `db:"sailing" json:"sailing"`
 	Expires     string   `db:"expires" json:"expires" binding:"required"`
@@ -45,10 +46,19 @@ func validListing(v Listing, now time.Time) bool {
 	if e != nil || !end.Add(24*time.Hour).After(now) || end.After(now.AddDate(0, 0, 90)) {
 		return false
 	}
+	if v.CargoType == "" {
+		v.CargoType = "container"
+	}
+	if v.CargoType != "container" && v.CargoType != "bulk" {
+		return false
+	}
+	if math.IsNaN(v.Quantity) || math.IsInf(v.Quantity, 0) || v.Quantity <= 0 || v.Quantity > 999999999 || (v.CargoType == "container" && (math.Trunc(v.Quantity) != v.Quantity || v.Quantity > 9999)) {
+		return false
+	}
 	if v.Price != nil && (math.IsNaN(*v.Price) || math.IsInf(*v.Price, 0) || *v.Price <= 0 || *v.Price > 1000000) {
 		return false
 	}
-	if v.Kind == "supply" && v.Sailing == "" {
+	if v.CargoType == "container" && v.Kind == "supply" && v.Sailing == "" {
 		return false
 	}
 	if v.Sailing != "" {
@@ -58,6 +68,12 @@ func validListing(v Listing, now time.Time) bool {
 		}
 	}
 	return strings.TrimSpace(v.Origin) != "" && strings.TrimSpace(v.Destination) != ""
+}
+func cargoType(value string) string {
+	if value == "bulk" {
+		return "bulk"
+	}
+	return "container"
 }
 func ok(c *gin.Context, v interface{}) { baizeContext.NewBaiZeContext(c).SuccessData(v) }
 func fail(c *gin.Context, s string)    { baizeContext.NewBaiZeContext(c).Waring(s) }
@@ -73,11 +89,14 @@ func RegisterRoutes(r *gin.RouterGroup) {
 	u := p.Group("")
 	u.Use(AuthMiddleware())
 	u.POST("/wechat/phone", bindWechatPhone)
+	u.POST("/shares", recordShare)
+	u.GET("/ad-free", adFreeStatus)
 	u.GET("/mine", list)
 	u.GET("/profile", profile)
 	u.PUT("/profile", saveProfile)
 	u.PUT("/password", changePassword)
 	u.POST("/listings", save)
+	u.POST("/listings/batch", saveBatch)
 	u.PUT("/listings/:id", save)
 	u.DELETE("/listings/:id", withdraw)
 	u.GET("/listings/:id/contact", contact)
@@ -119,6 +138,11 @@ func authenticate(c *gin.Context) {
 		fail(c, "请填写账号、密码和验证码")
 		return
 	}
+	login := strings.TrimSpace(v.Login)
+	if !validPhoneNumber(login) {
+		fail(c, "请输入有效手机号（8-15 位数字，国际号码请带国家码）")
+		return
+	}
 	if !loginServiceImpl.VerityCaptcha(v.CaptchaID, strings.TrimSpace(v.CaptchaCode)) {
 		fail(c, "验证码错误或已过期")
 		return
@@ -134,12 +158,12 @@ func authenticate(c *gin.Context) {
 			return
 		}
 		defer tx.Rollback()
-		_, e = tx.Exec("INSERT INTO sys_user(user_name,nick_name,user_type,sex,password,status,del_flag,registration_source,create_by,create_time,update_by,update_time,remark) VALUES(?,?,'00','2',?,'0','0','market','market',NOW(),'market',NOW(),'海运供需用户')", v.Login, v.Login, hash)
+		_, e = tx.Exec("INSERT INTO sys_user(user_name,nick_name,phonenumber,user_type,sex,password,status,del_flag,registration_source,create_by,create_time,update_by,update_time,remark) VALUES(?,?,?, '00','2',?,'0','0','market','market',NOW(),'market',NOW(),'海运供需用户')", login, login, login, hash)
 		if e != nil {
 			fail(c, "注册失败，请更换账号后重试")
 			return
 		}
-		account, e := tx.Exec("INSERT INTO market_account(login,password_hash) VALUES(?,'')", v.Login)
+		account, e := tx.Exec("INSERT INTO market_account(login,password_hash,phone) VALUES(?,'',?)", login, login)
 		if e != nil {
 			fail(c, "注册失败，请更换账号后重试")
 			return
@@ -154,7 +178,7 @@ func authenticate(c *gin.Context) {
 			return
 		}
 	} else if c.Param("action") == "login" {
-		e := db.QueryRow("SELECT a.id,u.password FROM market_account a JOIN sys_user u ON u.user_name=a.login WHERE a.login=? AND u.registration_source='market' AND u.status='0' AND u.del_flag='0'", v.Login).Scan(&id, &hash)
+		e := db.QueryRow("SELECT a.id,u.password FROM market_account a JOIN sys_user u ON u.user_name=a.login WHERE a.login=? AND u.registration_source='market' AND u.status='0' AND u.del_flag='0'", login).Scan(&id, &hash)
 		if e != nil || !bCryptPasswordEncoder.CheckPasswordHash(v.Password, hash) {
 			fail(c, "账号或密码错误")
 			return
@@ -175,7 +199,7 @@ func GetCaptcha(c *gin.Context) {
 	ok(c, loginServiceImpl.GenerateCode())
 }
 
-const columns = `l.id,l.account_id,l.kind,l.origin,l.destination,l.carrier,l.container,l.quantity,l.price,COALESCE(DATE_FORMAT(l.sailing,'%Y-%m-%d'),'') sailing,DATE_FORMAT(l.expires,'%Y-%m-%d') expires,l.note,CASE WHEN l.expires<CURDATE() THEN 'expired' ELSE l.status END status,a.company,a.account_type,a.contact,(a.verification='approved') verified,DATE_FORMAT(l.created,'%Y-%m-%d %H:%i') created`
+const columns = `l.id,l.account_id,l.kind,COALESCE(l.cargo_type,'container') cargo_type,l.origin,l.destination,l.carrier,l.container,l.quantity,l.price,COALESCE(DATE_FORMAT(l.sailing,'%Y-%m-%d'),'') sailing,DATE_FORMAT(l.expires,'%Y-%m-%d') expires,l.note,CASE WHEN l.expires<CURDATE() THEN 'expired' ELSE l.status END status,a.company,a.account_type,a.contact,(a.verification='approved') verified,DATE_FORMAT(l.created,'%Y-%m-%d %H:%i') created`
 
 func list(c *gin.Context) {
 	where := " WHERE 1=1"
@@ -199,6 +223,15 @@ func list(c *gin.Context) {
 				args = append(args, v)
 			}
 		}
+	}
+	if v := strings.TrimSpace(c.Query("keyword")); v != "" {
+		like := "%" + v + "%"
+		where += " AND (l.origin LIKE ? OR l.destination LIKE ? OR l.note LIKE ? OR l.carrier LIKE ?)"
+		args = append(args, like, like, like, like)
+	}
+	if v := c.Query("cargoType"); v == "bulk" || v == "container" {
+		where += " AND COALESCE(l.cargo_type,'container')=?"
+		args = append(args, v)
 	}
 	if kinds := c.Query("kinds"); kinds != "" {
 		parts := strings.Split(kinds, ",")
@@ -293,13 +326,65 @@ func save(c *gin.Context) {
 	var res sql.Result
 	var e error
 	if c.Param("id") == "" {
-		res, e = db.Exec("INSERT INTO market_listing(account_id,kind,origin,destination,carrier,container,quantity,price,sailing,expires,note,status) VALUES(?,?,?,?,?,?,?,?,?,?,?,'active')", id, v.Kind, v.Origin, v.Destination, v.Carrier, v.Container, v.Quantity, v.Price, sailing, v.Expires, v.Note)
+		res, e = db.Exec("INSERT INTO market_listing(account_id,kind,cargo_type,origin,destination,carrier,container,quantity,price,sailing,expires,note,status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'active')", id, v.Kind, cargoType(v.CargoType), v.Origin, v.Destination, v.Carrier, v.Container, v.Quantity, v.Price, sailing, v.Expires, v.Note)
 	} else {
 		// 编辑后保持原上下架状态：仅被管理员下架/驳回的记录保持原状态，未审核过的新记录默认展示中
-		res, e = db.Exec("UPDATE market_listing SET kind=?,origin=?,destination=?,carrier=?,container=?,quantity=?,price=?,sailing=?,expires=?,note=?,status=CASE WHEN status IN ('withdrawn','rejected') THEN status ELSE 'active' END WHERE id=? AND account_id=?", v.Kind, v.Origin, v.Destination, v.Carrier, v.Container, v.Quantity, v.Price, sailing, v.Expires, v.Note, c.Param("id"), id)
+		res, e = db.Exec("UPDATE market_listing SET kind=?,cargo_type=?,origin=?,destination=?,carrier=?,container=?,quantity=?,price=?,sailing=?,expires=?,note=?,status=CASE WHEN status IN ('withdrawn','rejected') THEN status ELSE 'active' END WHERE id=? AND account_id=?", v.Kind, cargoType(v.CargoType), v.Origin, v.Destination, v.Carrier, v.Container, v.Quantity, v.Price, sailing, v.Expires, v.Note, c.Param("id"), id)
 	}
 	changed(c, res, e)
 }
+
+type batchListingRequest struct {
+	Listings []Listing `json:"listings" binding:"required,min=1,max=100,dive"`
+}
+
+func saveBatch(c *gin.Context) {
+	var req batchListingRequest
+	if c.ShouldBindJSON(&req) != nil || len(req.Listings) == 0 || len(req.Listings) > 100 {
+		fail(c, "批量提交需包含 1–100 条信息")
+		return
+	}
+	now := time.Now()
+	for i, listing := range req.Listings {
+		if !validListing(listing, now) {
+			fail(c, "第 "+strconv.Itoa(i+1)+" 条信息校验失败，请检查必填项、价格与日期（有效期最多90天）")
+			return
+		}
+	}
+	id, _ := accountID(c)
+	db := datasource.GetMasterDb()
+	var complete int
+	if e := db.Get(&complete, "SELECT COUNT(*) FROM market_account WHERE id=? AND contact<>'' AND (wechat<>'' OR phone<>'')", id); e != nil {
+		dbError(c)
+		return
+	}
+	if complete == 0 {
+		fail(c, "请先完善联系人和联系方式")
+		return
+	}
+	tx, e := db.BeginTxx(c.Request.Context(), nil)
+	if e != nil {
+		dbError(c)
+		return
+	}
+	defer tx.Rollback()
+	for _, listing := range req.Listings {
+		var sailing interface{}
+		if listing.Sailing != "" {
+			sailing = listing.Sailing
+		}
+		if _, e = tx.Exec("INSERT INTO market_listing(account_id,kind,cargo_type,origin,destination,carrier,container,quantity,price,sailing,expires,note,status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'active')", id, listing.Kind, cargoType(listing.CargoType), listing.Origin, listing.Destination, listing.Carrier, listing.Container, listing.Quantity, listing.Price, sailing, listing.Expires, listing.Note); e != nil {
+			dbError(c)
+			return
+		}
+	}
+	if e = tx.Commit(); e != nil {
+		dbError(c)
+		return
+	}
+	ok(c, gin.H{"created": len(req.Listings)})
+}
+
 func changed(c *gin.Context, r sql.Result, e error) {
 	if e != nil {
 		dbError(c)
@@ -493,20 +578,20 @@ func myContactRequests(c *gin.Context) {
 		return
 	}
 	rows := []struct {
-		ID          int64  `db:"id" json:"id"`
-		ListingID   int64  `db:"listing_id" json:"listingId"`
-		RequesterID int64  `db:"requester_id" json:"requesterId"`
-		OwnerID     int64  `db:"owner_id" json:"ownerId"`
-		Requester   string `db:"requester" json:"requester"`
-		Owner       string `db:"owner" json:"owner"`
-		Kind        string `db:"kind" json:"kind"`
-		Origin      string `db:"origin" json:"origin"`
-		Destination string `db:"destination" json:"destination"`
-		Container   string `db:"container" json:"container"`
-		Quantity    int    `db:"quantity" json:"quantity"`
-		Status      string `db:"status" json:"status"`
-		Created     string `db:"created_at" json:"createdAt"`
-		Role        string `db:"role" json:"role"`
+		ID          int64   `db:"id" json:"id"`
+		ListingID   int64   `db:"listing_id" json:"listingId"`
+		RequesterID int64   `db:"requester_id" json:"requesterId"`
+		OwnerID     int64   `db:"owner_id" json:"ownerId"`
+		Requester   string  `db:"requester" json:"requester"`
+		Owner       string  `db:"owner" json:"owner"`
+		Kind        string  `db:"kind" json:"kind"`
+		Origin      string  `db:"origin" json:"origin"`
+		Destination string  `db:"destination" json:"destination"`
+		Container   string  `db:"container" json:"container"`
+		Quantity    float64 `db:"quantity" json:"quantity"`
+		Status      string  `db:"status" json:"status"`
+		Created     string  `db:"created_at" json:"createdAt"`
+		Role        string  `db:"role" json:"role"`
 	}{}
 	query := `SELECT r.id,r.listing_id,r.requester_id,r.owner_id,ra.login requester,oa.login owner,l.kind,l.origin,l.destination,l.container,l.quantity,r.status,r.created_at,IF(r.requester_id=?, 'requester','owner') role FROM market_contact_request r JOIN market_listing l ON l.id=r.listing_id JOIN market_account ra ON ra.id=r.requester_id JOIN market_account oa ON oa.id=r.owner_id` + where + ` ORDER BY r.id DESC LIMIT ? OFFSET ?`
 	selectArgs := append([]any{accountID}, args...)

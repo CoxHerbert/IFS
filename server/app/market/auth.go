@@ -13,6 +13,19 @@ import (
 
 const claimsKey = "marketAccountId"
 
+func validPhoneNumber(phone string) bool {
+	phone = strings.TrimSpace(phone)
+	if len(phone) != 11 || phone[0] != '1' || phone[1] < '3' || phone[1] > '9' {
+		return false
+	}
+	for i := 0; i < len(phone); i++ {
+		if phone[i] < '0' || phone[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 type tokenClaims struct {
 	AccountID int64 `json:"accountId"`
 	jwt.StandardClaims

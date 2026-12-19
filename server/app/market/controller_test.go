@@ -13,7 +13,7 @@ import (
 func TestListingValidity(t *testing.T) {
 	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.Local)
 	price := 1900.0
-	valid := Listing{Kind: "supply", Origin: "宁波", Destination: "洛杉矶", Sailing: "2026-12-10", Expires: "2026-12-09", Price: &price}
+	valid := Listing{Kind: "supply", CargoType: "container", Container: "40HQ", Quantity: 1, Origin: "宁波", Destination: "洛杉矶", Sailing: "2026-12-10", Expires: "2026-12-09", Price: &price}
 	for _, tc := range []struct {
 		name string
 		edit func(*Listing)
@@ -26,6 +26,7 @@ func TestListingValidity(t *testing.T) {
 		{"long expiry", func(v *Listing) { v.Expires = "2027-04-01" }, false},
 		{"invalid date", func(v *Listing) { v.Expires = "2026-02-31" }, false},
 		{"missing supply sailing", func(v *Listing) { v.Sailing = "" }, false},
+		{"batch eligible supply", func(v *Listing) { v.Sailing = "2026-12-10" }, true},
 		{"optional demand sailing", func(v *Listing) { v.Kind = "demand"; v.Sailing = "" }, true},
 		{"past sailing", func(v *Listing) { v.Sailing = "2026-12-01" }, false},
 		{"zero price", func(v *Listing) { z := 0.0; v.Price = &z }, false},

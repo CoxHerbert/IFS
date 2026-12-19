@@ -18,7 +18,17 @@
         @change="search"
       /><a-card class="filter-card"
         ><a-form layout="vertical" :model="filters" @finish="search"
-          ><div class="search-grid">
+          <a-form-item label="货物类型">
+            <a-radio-group v-model:value="cargoType" button-style="solid" @change="search">
+              <a-radio-button value="">全部</a-radio-button>
+              <a-radio-button value="container">集装箱</a-radio-button>
+              <a-radio-button value="bulk">散货</a-radio-button>
+            </a-radio-group>
+          </a-form-item>
+          <a-form-item label="模糊搜索">
+            <a-input v-model:value="filters.keyword" allow-clear placeholder="货物、港口或备注关键词" />
+          </a-form-item>
+          <div class="search-grid">
             <a-form-item label="起运港"
               ><a-input
                 v-model:value="filters.origin"
@@ -99,7 +109,8 @@ const logged = ref(false),
   error = ref(false);
 const kindOptions = ref(getKindOptions()),
   activeKind = ref<string>("supply");
-const filters = reactive({ origin: "", destination: "", status: "" });
+const cargoType = ref("");
+const filters = reactive({ origin: "", destination: "", status: "", keyword: "" });
 const statusOptions = [
   { label: "全部状态", value: "" },
   { label: "展示中", value: "active" },
@@ -128,6 +139,8 @@ async function load(append = false) {
           pageSize: 20,
           pageNum: page,
           kind: activeKind.value,
+          cargoType: cargoType.value,
+          keyword: filters.keyword,
           origin: filters.origin,
           destination: filters.destination,
           status: filters.status,
@@ -149,6 +162,8 @@ function resetFilters() {
   filters.origin = "";
   filters.destination = "";
   filters.status = "";
+  filters.keyword = "";
+  cargoType.value = "";
   load();
 }
 function more() {

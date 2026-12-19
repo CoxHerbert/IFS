@@ -5,15 +5,25 @@
       description="查找最新舱位与货盘，让每一次海运合作更高效。"
     />
     <a-segmented
-      v-model:value="query.kind"
+      :value="query.kind || undefined"
       :options="
         kindOptions.map((x) => ({ label: x.label + '大厅', value: x.value }))
       "
       size="large"
-      @change="search"
+      @change="changeKind"
     />
     <a-card class="filter-card"
       ><a-form layout="vertical" :model="query" @finish="search"
+        ><a-form-item label="货物类型">
+          <a-radio-group v-model:value="query.cargoType" button-style="solid">
+            <a-radio-button value="">全部</a-radio-button>
+            <a-radio-button value="container">集装箱</a-radio-button>
+            <a-radio-button value="bulk">散货</a-radio-button>
+          </a-radio-group>
+        </a-form-item>
+        <a-form-item label="模糊搜索货物、港口或描述">
+          <a-input v-model:value="query.keyword" allow-clear placeholder="例如：大豆、煤炭、上海到宁波" />
+        </a-form-item>
         ><div class="search-grid">
           <a-form-item label="起运港"
             ><a-input
@@ -53,8 +63,8 @@
       ></a-card
     >
     <div class="row result-count">
-      <span>{{ total }} 条{{ getKindLabel(query.kind) }}</span
-      ><span>USD / 柜</span>
+      <span>{{ total }} 条{{ query.cargoType === 'bulk' ? '散货' : getKindLabel(query.kind) }}</span
+      ><span>USD / {{ query.cargoType === 'bulk' ? '吨' : '柜' }}</span>
     </div>
     <a-result v-if="error" status="warning" title="加载失败"
       ><template #extra
@@ -78,7 +88,7 @@ import PageIntro from "@/components/PageIntro.vue";
 import { ref, reactive } from "vue";
 import { onMounted } from "vue";
 import ListingCard from "@/components/ListingCard.vue";
-import type { Listing } from "@/types/market";
+import type { Listing, ListingQuery } from "@/types/market";
 import {
   request,
   queryString,
@@ -86,15 +96,15 @@ import {
   getKindLabel,
   getKindOptions,
 } from "@/utils/api";
-const query = reactive({
-  kind: "supply",
-  origin: "宁波",
+const query = reactive<ListingQuery>({
+  kind: "",
+  cargoType: "",
+  keyword: "",
+  origin: "",
   destination: "",
   maxPrice: "",
   sailing: "",
   sort: "",
-  pageNum: 1,
-  pageSize: 20,
 });
 const rows = ref<Listing[]>([]),
   total = ref(0),
@@ -107,7 +117,8 @@ async function load(append = false) {
   loading.value = true;
   error.value = false;
   try {
-    const r = await request<{rows: Listing[]; total: number}>("/listings?" + queryString(query));
+    const params = queryString(query);
+    const r = await request<{rows: Listing[]; total: number}>("/listings" + (params ? "?" + params : ""));
     if (seq !== sequence) return;
     rows.value = append ? [...rows.value, ...r.rows] : r.rows;
     total.value = r.total;
@@ -115,7 +126,7 @@ async function load(append = false) {
     if (seq === sequence) {
       error.value = true;
       if (!append) rows.value = [];
-      else query.pageNum--;
+      else query.pageNum = Math.max(1, (query.pageNum || 1) - 1);
     }
   } finally {
     if (seq === sequence) loading.value = false;
@@ -125,10 +136,16 @@ function search() {
   query.pageNum = 1;
   load();
 }
+function changeKind(value: string | number) {
+  query.kind = String(value);
+  search();
+}
 function reset() {
   Object.assign(query, {
     origin: "",
     destination: "",
+    cargoType: "",
+    keyword: "",
     maxPrice: "",
     sailing: "",
     sort: "",
@@ -137,14 +154,14 @@ function reset() {
 }
 function loadMore() {
   if (!loading.value && rows.value.length < total.value) {
-    query.pageNum++;
+    query.pageNum = (query.pageNum || 1) + 1;
     load(true);
   }
 }
 onMounted(async () => {
   await loadKindDict();
   kindOptions.value = getKindOptions();
-  search();
+  load();
 });
 
 </script>

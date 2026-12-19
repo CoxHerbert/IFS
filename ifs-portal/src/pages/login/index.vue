@@ -11,20 +11,28 @@
           }}
         </p>
         <a-form layout="vertical" :model="form" @finish="submit"
-          ><a-form-item label="账号"
+          ><a-form-item label="手机号"
             ><a-input
               v-model:value="form.login"
-              :maxlength="60"
-              autocomplete="username"
-              placeholder="手机号或账号"
-              size="large" /></a-form-item
+              type="tel"
+              inputmode="tel"
+              :maxlength="11"
+              autocomplete="tel"
+              placeholder="请输入11位手机号"
+              size="large"
+              @input="validatePhone()"
+              @blur="validatePhone(true)" />
+            <div v-if="phoneError" class="field-error">{{ phoneError }}</div></a-form-item
           ><a-form-item label="密码"
             ><a-input-password
               v-model:value="form.password"
               :maxlength="72"
               :autocomplete="register ? 'new-password' : 'current-password'"
-              placeholder="至少 8 位"
-              size="large" /></a-form-item
+              placeholder="8-72位密码"
+              size="large"
+              @input="validatePassword()"
+              @blur="validatePassword(true)" />
+            <div v-if="passwordError" class="field-error">{{ passwordError }}</div></a-form-item
           ><a-form-item v-if="register" label="确认密码"
             ><a-input-password
               v-model:value="form.confirmPassword"
@@ -77,15 +85,18 @@
 <script setup lang="ts">
 
 import { message } from "ant-design-vue";
-import { storage } from "@/utils/storage";
 import router from "@/router/index";
+import { useAuthStore } from "@/stores/auth";
 
 import { ref, reactive, onMounted } from "vue";
 import { request } from "@/utils/api";
 
 const register = ref(false);
+const auth = useAuthStore();
 const busy = ref(false);
 const error = ref("");
+const phoneError = ref("");
+const passwordError = ref("");
 const captcha = reactive({ id: "", img: "" });
 const form = reactive({
   login: "",
@@ -93,6 +104,19 @@ const form = reactive({
   confirmPassword: "",
   captchaCode: "",
 });
+const phonePattern = /^1[3-9]\d{9}$/;
+function validatePhone(showEmpty = false) {
+  const phone = form.login.trim();
+  phoneError.value = !phone ? (showEmpty ? "手机号格式不正确" : "") : (phonePattern.test(phone) ? "" : "手机号格式不正确");
+  return Boolean(phone) && !phoneError.value;
+}
+function validatePassword(showEmpty = false) {
+  const password = form.password;
+  passwordError.value = !password
+    ? (showEmpty ? "密码格式不正确（8-72位）" : "")
+    : (password.length < 8 || password.length > 72 ? "密码格式不正确（8-72位）" : "");
+  return Boolean(password) && !passwordError.value;
+}
 async function loadCaptcha() {
   try {
     const result = await request<{uuid:string;img:string}>("/auth/captcha");
@@ -109,6 +133,8 @@ function toggleMode() {
   error.value = "";
   form.password = "";
   form.confirmPassword = "";
+  phoneError.value = "";
+  passwordError.value = "";
   loadCaptcha();
 }
 function home() {
@@ -117,10 +143,10 @@ function home() {
 async function submit() {
   if (busy.value) return;
   error.value = "";
-  if (form.login.trim().length < 3 || form.password.length < 8) {
-    error.value = "账号至少 3 位，密码至少 8 位";
-    return;
-  }
+  const phone = form.login.trim();
+  const validPhone = validatePhone(true);
+  const validPassword = validatePassword(true);
+  if (!validPhone || !validPassword) return;
   if (register.value && form.password !== form.confirmPassword) {
     error.value = "两次输入的密码不一致";
     return;
@@ -135,14 +161,18 @@ async function submit() {
       `/auth/${register.value ? "register" : "login"}`,
       "POST",
       {
-        login: form.login.trim(),
+        login: phone,
         password: form.password,
         captchaId: captcha.id,
         captchaCode: form.captchaCode.trim(),
       },
     );
-    storage.set("market-token", result.token);
-    router.replace(register.value ? "/pages/mine/index" : "/pages/hall/index");
+    auth.setToken(result.token);
+    const redirect = router.currentRoute.value.query.redirect;
+    const destination = typeof redirect === "string" && redirect.startsWith("/")
+      ? redirect
+      : register.value ? "/pages/mine/index" : "/pages/hall/index";
+    await router.replace(destination);
   } catch (e) {
     error.value = (e as Error).message || "操作失败，请稍后重试";
     await loadCaptcha();
@@ -153,4 +183,13 @@ async function submit() {
 onMounted(loadCaptcha);
 
 </script>
+
+<style scoped>
+.field-error {
+  margin-top: 4px;
+  color: #d9534f;
+  font-size: 12px;
+  line-height: 20px;
+}
+</style>
 

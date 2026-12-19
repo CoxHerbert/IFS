@@ -7,18 +7,18 @@
       </h2>
       <DictEcho :value="item.kind" />
     </div>
-    <div class="row price-row">
+      <div class="row price-row">
       <div>
         <strong class="price">{{
           item.price == null
             ? "面议"
             : "$" + Number(item.price).toLocaleString()
-        }}</strong><span class="muted"> / {{ item.container }}</span>
+        }}</strong><span class="muted"> / {{ item.cargoType === 'bulk' ? '吨' : item.container }}</span>
       </div>
-      <span>{{ item.quantity }} × {{ item.container }}</span>
+        <span>{{ item.cargoType === 'bulk' ? item.quantity + ' 吨散货' : item.quantity + ' × ' + item.container }}</span>
     </div>
     <a-space wrap class="muted"
-      ><span><CalendarOutlined /> {{ item.sailing || "船期待定" }}</span
+      ><span><CalendarOutlined /> {{ item.cargoType === 'bulk' ? (item.sailing || "装运日期待定") : (item.sailing || "船期待定") }}</span
       ><span>{{ item.carrier || "船公司不限" }}</span></a-space
     >
     <p v-if="item.note" class="listing-note">{{ item.note }}</p>

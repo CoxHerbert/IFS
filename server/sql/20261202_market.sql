@@ -43,8 +43,8 @@ WHERE CHAR_LENGTH(a.login)<=30 AND NOT EXISTS(SELECT 1 FROM sys_user u WHERE u.u
 UPDATE sys_user u JOIN market_account a ON a.login=u.user_name SET u.registration_source='market',u.password=a.password_hash WHERE u.registration_source<>'market';
 CREATE TABLE IF NOT EXISTS market_listing (
  id BIGINT PRIMARY KEY AUTO_INCREMENT, account_id BIGINT NOT NULL,
- kind VARCHAR(10) NOT NULL, origin VARCHAR(60) NOT NULL, destination VARCHAR(60) NOT NULL,
- carrier VARCHAR(60) NOT NULL DEFAULT '', container VARCHAR(10) NOT NULL, quantity INT NOT NULL,
+ kind VARCHAR(10) NOT NULL, cargo_type VARCHAR(12) NOT NULL DEFAULT 'container', origin VARCHAR(60) NOT NULL, destination VARCHAR(60) NOT NULL,
+ carrier VARCHAR(60) NOT NULL DEFAULT '', container VARCHAR(10) NOT NULL, quantity DECIMAL(12,3) NOT NULL,
  price DECIMAL(12,2) NULL, sailing DATE NULL, expires DATE NOT NULL, note VARCHAR(300) NOT NULL DEFAULT '',
  status VARCHAR(16) NOT NULL DEFAULT 'pending', created DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
  INDEX idx_market_hall(status,expires,origin,destination), INDEX idx_market_owner(account_id),
