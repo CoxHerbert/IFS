@@ -1,6 +1,11 @@
 {
   "pages": [
+    { "path": "pages/draw/index", "style": { "navigationBarTitleText": "画豆图" } },
+    { "path": "pages/text-beads/index", "style": { "navigationBarTitleText": "文字拼豆" } },
+    { "path": "pages/tools/index", "style": { "navigationBarTitleText": "创作工具" } },
     { "path": "pages/studio/index", "style": { "navigationBarTitleText": "拼豆图制作" } },
+    { "path": "pages/result/index", "style": { "navigationBarTitleText": "生成结果" } },
+    { "path": "pages/blueprint/index", "style": { "navigationBarTitleText": "拼豆图纸" } },
     { "path": "pages/templates/index", "style": { "navigationBarTitleText": "拼豆图" } },
     { "path": "pages/mine/index", "style": { "navigationBarTitleText": "我的" } }
   ],

@@ -82,6 +82,7 @@ func RegisterRoutes(r *gin.RouterGroup) {
 	p := r.Group("/market")
 	p.GET("/auth/captcha", GetCaptcha)
 	p.POST("/auth/wechat", authLimit, wechatLogin)
+	p.POST("/bead/image-check", authLimit, checkBeadImage)
 	p.POST("/auth/:action", authLimit, authenticate)
 	p.GET("/dict/kinds", dictKinds)
 	p.GET("/dict/phone-codes", phoneDialCodes)

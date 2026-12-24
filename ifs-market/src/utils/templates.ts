@@ -194,12 +194,33 @@ const designs = [
   { id: 'heart', name: '爱心', category: '其他', art: ['.RRR..RRR..', 'RRRRRRRRRR.', 'RRRRRRRRRRR', 'RRRRRRRRRRR', '.RRRRRRRRR.', '..RRRRRRR..', '...RRRRR...', '....RRR....', '.....R.....', '..........'] },
 ]
 
+const templateIllustrations: Record<string, string> = {
+  'mochi-bunny': '/static/templates/mochi-bunny.png',
+  'sleepy-fox': '/static/templates/sleepy-fox.png',
+  'bubble-axolotl': '/static/templates/bubble-axolotl.png',
+  'mint-frog': '/static/templates/mint-frog.png',
+  'peach-soda': '/static/templates/peach-soda.png',
+  'berry-cake': '/static/templates/berry-cake.png',
+  'star-cookie': '/static/templates/star-cookie.png',
+  'jelly-pudding': '/static/templates/jelly-pudding.png',
+  saturn: '/static/templates/saturn.png',
+  'checker-heart': '/static/templates/checker-heart.png',
+  'rainbow-cloud': '/static/templates/rainbow-cloud.png',
+  'sparkle-flower': '/static/templates/sparkle-flower.png',
+  chick: '/static/templates/chick.png',
+  'cat-flower': '/static/templates/cat-flower.png',
+  cactus: '/static/templates/cactus.png',
+  watermelon: '/static/templates/watermelon.png',
+  mushroom: '/static/templates/mushroom.png',
+  heart: '/static/templates/heart.png',
+}
+
 export const patternTemplates = designs.map(template => {
   const width = Math.max(...template.art.map(row => row.length))
   const cells = template.art.flatMap(row => [...row.padEnd(width, '.')].map(pixel => pixel === '.' ? '' : pixel))
-  return { ...template, width, height: template.art.length, cells }
+  return { ...template, sourceImage: templateIllustrations[template.id], width, height: template.art.length, cells }
 })
 
 export type PatternTemplate = typeof patternTemplates[number]
 
-export const templateScale = 4
+export const templateScale = 5

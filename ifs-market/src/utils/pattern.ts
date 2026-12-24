@@ -1,3 +1,6 @@
+import brandData from './brand-palettes.json'
+export const beadBrands = [{id:'mard',name:'MARD'},{id:'manman',name:'漫漫'},{id:'coco',name:'COCO'},{id:'panpan',name:'盼盼'},{id:'xiaowu',name:'小舞'},{id:'huangdoudou',name:'黄豆豆'},{id:'manman',name:'漫漫拼豆'}]
+export function brandColors(brand: string) { const key = brand === 'xiaowu' || brand === 'huangdoudou' ? 'mard' : brand; return brandData[key as keyof typeof brandData] || brandData.mard }
 const swatches = [
   ['白', '#FAFAF5'], ['象牙白', '#F5E7CA'], ['浅灰', '#C8CDCE'], ['灰', '#838990'],
   ['深灰', '#46474D'], ['黑', '#202127'], ['奶油黄', '#FFE69B'], ['黄', '#FFCE35'],
@@ -29,7 +32,7 @@ function oklab(red: number, green: number, blue: number) {
   ]
 }
 
-const palette = swatches.map(([name, hex], index) => {
+const defaultPalette = swatches.map(([name, hex], index) => {
   const rgb = [1, 3, 5].map(offset => parseInt(hex.slice(offset, offset + 2), 16))
   const color = oklab(rgb[0], rgb[1], rgb[2])
   return { code: String(index + 1).padStart(2, '0'), name, hex, color, ink: color[0] < 0.57 ? '#FFFFFF' : '#211A2D' }
@@ -40,36 +43,86 @@ export function gridSize(width: number, height: number, longest: number) {
   return { columns: Math.max(1, Math.round(width * scale)), rows: Math.max(1, Math.round(height * scale)) }
 }
 
-export function convertPixels(pixels: Uint8ClampedArray, options: { colorLimit?: number; mergeThreshold?: number } = {}) {
+export function convertPixels(pixels: Uint8ClampedArray, options: { colorLimit?: number; mergeThreshold?: number; brand?: string; paletteSize?: number } = {}) {
+  const fullBrandColors = options.brand ? brandColors(options.brand) : null
+  const requestedSize = options.paletteSize ? Math.max(1, Math.min(fullBrandColors?.length ?? 33, Math.round(options.paletteSize))) : fullBrandColors?.length
+  const activeColors = fullBrandColors && requestedSize ? Array.from({length: requestedSize}, (_, index) => fullBrandColors[Math.round(index * (fullBrandColors.length - 1) / Math.max(1, requestedSize - 1))]) : fullBrandColors
+  const palette = activeColors ? activeColors.map(item => {
+    const rgb = [1,3,5].map(offset => parseInt(item.hex.slice(offset,offset+2),16))
+    const color = oklab(rgb[0],rgb[1],rgb[2])
+    return {...item,color,ink:color[0]<.57?'#FFFFFF':'#211A2D'}
+  }) : defaultPalette
   const colorLimit = Math.max(1, Math.min(palette.length, Math.round(options.colorLimit ?? palette.length)))
   const mergeThreshold = Math.max(0, options.mergeThreshold ?? 0)
+  const targets: Array<number[] | null> = []
+  for (let offset = 0; offset < pixels.length; offset += 4) {
+    const alpha = pixels[offset + 3] / 255
+    if (alpha < 0.5) {
+      targets.push(null)
+      continue
+    }
+    const flatten = (channel: number) => Math.round(channel * alpha + 255 * (1 - alpha))
+    targets.push(oklab(flatten(pixels[offset]), flatten(pixels[offset + 1]), flatten(pixels[offset + 2])))
+  }
+
+  const selected: number[] = []
+  if (colorLimit === palette.length) {
+    selected.push(...palette.map((_, index) => index))
+  } else {
+    const opaqueTargets = targets.filter((target): target is number[] => target !== null)
+    if (opaqueTargets.length) {
+      const distance = (left: number[], right: number[]) =>
+        (left[0] - right[0]) ** 2 + (left[1] - right[1]) ** 2 + (left[2] - right[2]) ** 2
+      let first = 0
+      let lowestCost = Infinity
+      palette.forEach((bead, index) => {
+        const cost = opaqueTargets.reduce((sum, target) => sum + distance(target, bead.color), 0)
+        if (cost < lowestCost) { lowestCost = cost; first = index }
+      })
+      selected.push(first)
+      const nearestDistances = opaqueTargets.map(target => distance(target, palette[first].color))
+      while (selected.length < colorLimit) {
+        let bestIndex = -1
+        let bestImprovement = -1
+        palette.forEach((bead, index) => {
+          if (selected.includes(index)) return
+          let improvement = 0
+          opaqueTargets.forEach((target, targetIndex) => {
+            improvement += Math.max(0, nearestDistances[targetIndex] - distance(target, bead.color))
+          })
+          if (improvement > bestImprovement) { bestImprovement = improvement; bestIndex = index }
+        })
+        if (bestIndex < 0) break
+        selected.push(bestIndex)
+        opaqueTargets.forEach((target, index) => {
+          nearestDistances[index] = Math.min(nearestDistances[index], distance(target, palette[bestIndex].color))
+        })
+      }
+    }
+  }
+
   const candidates: number[] = []
-  for (let slot = 0; slot < colorLimit; slot++) {
-    const paletteIndex = Math.round(slot * (palette.length - 1) / Math.max(1, colorLimit - 1))
-    const color = palette[paletteIndex].color
-    const tooSimilar = candidates.some(index => {
-      const other = palette[index].color
-      const distance = Math.hypot(color[0] - other[0], color[1] - other[1], color[2] - other[2])
-      return distance <= mergeThreshold
+  for (const index of selected) {
+    const similar = candidates.some(candidate => {
+      const left = palette[index].color
+      const right = palette[candidate].color
+      return Math.hypot(left[0] - right[0], left[1] - right[1], left[2] - right[2]) <= mergeThreshold
     })
-    if (!tooSimilar) candidates.push(paletteIndex)
+    if (!similar) candidates.push(index)
   }
 
   const cells: number[] = []
   const counts = palette.map(() => 0)
-  for (let offset = 0; offset < pixels.length; offset += 4) {
-    const alpha = pixels[offset + 3] / 255
-    if (alpha < 0.5) {
+  for (const target of targets) {
+    if (!target) {
       cells.push(-1)
       continue
     }
-    const flatten = (channel: number) => Math.round(channel * alpha + 255 * (1 - alpha))
-    const [l, a, b] = oklab(flatten(pixels[offset]), flatten(pixels[offset + 1]), flatten(pixels[offset + 2]))
     let nearest = candidates[0]
     let best = Infinity
     for (const index of candidates) {
       const bead = palette[index]
-      const distance = (l - bead.color[0]) ** 2 + (a - bead.color[1]) ** 2 + (b - bead.color[2]) ** 2
+      const distance = (target[0] - bead.color[0]) ** 2 + (target[1] - bead.color[1]) ** 2 + (target[2] - bead.color[2]) ** 2
       if (distance < best) {
         best = distance
         nearest = index
