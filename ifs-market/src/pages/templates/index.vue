@@ -34,7 +34,7 @@ const visibleTemplates = computed(() => {
 
 function openTemplate(item: PatternTemplate) {
   pendingTemplateId.value = item.id
-  uni.switchTab({ url: '/pages/studio/index' })
+  uni.switchTab({ url: '/pages/index/index' })
 }
 
 onShareAppMessage(() => {

@@ -57,10 +57,10 @@ const usedColors = computed(() => result.value?.colors.filter(color => color.cou
 function goBack() {
   const pages = getCurrentPages()
   if (pages.length > 1) {
-    uni.navigateBack({ delta: 1, fail: () => uni.switchTab({ url: '/pages/studio/index' }) })
+    uni.navigateBack({ delta: 1, fail: () => uni.switchTab({ url: '/pages/index/index' }) })
     return
   }
-  uni.switchTab({ url: '/pages/studio/index' })
+  uni.switchTab({ url: '/pages/index/index' })
 }
 
 function zoomChart() {
@@ -110,7 +110,7 @@ function saveChart() {
 
 onShareAppMessage(() => {
   void recordShareIntent('blueprint')
-  return { title: '来看看拼豆图制作效果', path: '/pages/studio/index' }
+  return { title: '来看看拼豆图制作效果', path: '/pages/index/index' }
 })
 </script>
 

@@ -3,17 +3,21 @@
     <FloatingShare />
     <view class="create-page">
     <view class="card controls">
-      <button class="upload" :class="{ 'has-photo': photo }" :aria-label="photo ? '更换图片' : '选择图片'" :disabled="busy" @click="choosePhoto">
+      <button class="upload" :class="{ 'has-photo': photo }" :aria-label="photo ? '已选择图片' : '选择图片'" :disabled="busy" @click="onUploadAreaClick">
         <view v-if="photo" class="source-frame" :style="{ aspectRatio: photo.width + ' / ' + photo.height }">
           <image class="source-thumbnail" :src="photo.path" mode="aspectFit" />
         </view>
         <view v-else class="upload-icon">＋</view>
         <view class="upload-copy">
-          <text class="upload-title">{{ photo ? '更换图片' : '点击上传图片' }}</text>
-          <text class="upload-hint">{{ photo ? `${photo.width} × ${photo.height} px · 点按更换` : '支持 JPG、PNG 格式' }}</text>
+          <text class="upload-title">{{ photo ? '已选择图片' : '点击上传图片' }}</text>
+          <text class="upload-hint">{{ photo ? `${photo.width} × ${photo.height} px` : '支持 JPG、PNG 格式' }}</text>
         </view>
 
       </button>
+      <view v-if="photo" class="image-actions">
+        <button class="image-action reset-image" :disabled="busy" @click="resetPhoto">重置</button>
+        <button class="image-action replace-image" :disabled="busy" @click="choosePhoto">更换图片</button>
+      </view>
       <!-- #ifdef MP-WEIXIN -->
       <text v-if="photo || checkingImage" class="hint">{{ checkingImage ? '正在检测图片安全…' : '选图后进行图片安全检测' }}</text>
       <!-- #endif -->
@@ -101,7 +105,7 @@ import { onShareAppMessage } from '@dcloudio/uni-app'
 import { recordShareIntent } from '@/utils/share'
 onShareAppMessage(() => {
   void recordShareIntent('studio')
-  return { title: '来拼豆工坊，制作你的拼豆图纸', path: '/pages/studio/index' }
+  return { title: '来拼豆工坊，制作你的拼豆图纸', path: '/pages/index/index' }
 })
 import FloatingShare from '@/components/FloatingShare.vue'
 import { computed, nextTick, ref } from 'vue'
@@ -312,6 +316,17 @@ function choosePhoto() {
   })
 }
 
+function onUploadAreaClick() {
+  if (!photo.value) choosePhoto()
+}
+
+function resetPhoto() {
+  if (busy.value) return
+  photo.value = undefined
+  error.value = ''
+  clearPattern()
+}
+
 // #ifdef MP-WEIXIN
 async function checkImageSafety(path: string, width: number, height: number) {
   const scale = Math.min(1, 750 / Math.max(width, height))
@@ -518,6 +533,11 @@ async function generate() {
 .source-frame { border: 1px solid #eee7f3; border-radius: 12px; background: #f8f4fa; }
 .upload.has-photo .upload-copy { align-items: center; }
 .upload.has-photo .upload-hint { margin-right: auto; }
+.image-actions { display: flex; gap: 10px; margin: -7px 0 16px; }
+.image-action { flex: 1; margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 13px; line-height: 1.4; }
+.reset-image { color: #7651b3; background: #f4eef9; }
+.replace-image { color: #fff; background: #ff777c; }
+.image-action[disabled] { opacity: .6; }
 
 .controls { padding: 0; border: 0; background: transparent; }
 .upload:not(.has-photo) { flex-direction: column; min-height: 230px; margin: 0; padding: 28px 20px; gap: 18px; background: #fff; border: 0; border-radius: 20px; box-shadow: 0 6px 22px rgba(70,45,85,.05); text-align: center; }

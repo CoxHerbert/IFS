@@ -14,3 +14,6 @@ export const getContactRequestSettings = () => request({ url: '/market/admin/con
 export const setContactRequestMode = (mode: string) => request({ url: '/market/admin/contact-requests/settings', method: 'put', data: { mode } })
 export const feedback = (params: object) => request({ url: '/market/admin/feedback', params })
 export const reviewFeedback = (id: number, status: string) => request({ url: `/market/admin/feedback/${id}`, method: 'put', data: { status } })
+export const skyBirds = (params: object) => request({ url: '/market/admin/sky/birds', params })
+export const getAdminSkyBirdImage = (id: number) => request({ url: `/market/admin/sky/birds/${id}/image`, responseType: 'blob' })
+export const reviewSkyBird = (id: number, status: string) => request({ url: `/market/admin/sky/birds/${id}/status`, method: 'put', data: { status } })

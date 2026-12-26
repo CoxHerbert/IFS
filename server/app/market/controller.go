@@ -106,6 +106,11 @@ func RegisterRoutes(r *gin.RouterGroup) {
 	u.PUT("/contact-requests/:id", reviewMyContactRequest)
 	u.POST("/listings/:id/reports", report)
 	u.POST("/feedback", createFeedback)
+	u.POST("/sky/birds", submitSkyBird)
+	u.POST("/sky/birds/:id/likes", toggleSkyLike)
+	u.GET("/sky/my/birds", mySkyBirds)
+	p.GET("/sky/birds", skyBirds)
+	p.GET("/sky/birds/:id/image", skyBirdImage)
 	a := r.Group("/market/admin")
 	a.Use(middlewares.JWTAuthMiddleware())
 	a.GET("/listings", middlewares.HasPermission("market:listing:list"), list)
@@ -121,6 +126,9 @@ func RegisterRoutes(r *gin.RouterGroup) {
 	a.PUT("/contact-requests/settings", middlewares.HasPermission("market:contact:review"), updateContactRequestSettings)
 	a.GET("/feedback", middlewares.HasPermission("market:feedback:list"), feedbackList)
 	a.PUT("/feedback/:id", middlewares.HasPermission("market:feedback:review"), reviewFeedback)
+	a.GET("/sky/birds", middlewares.HasPermission("market:sky:list"), adminSkyBirds)
+	a.GET("/sky/birds/:id/image", middlewares.HasPermission("market:sky:list"), adminSkyBirdImage)
+	a.PUT("/sky/birds/:id/status", middlewares.HasPermission("market:sky:review"), reviewSkyBirdStatus)
 }
 func dictKinds(c *gin.Context) {
 	ok(c, systemService.GetDictDataService().SelectDictDataByType(listingKindDictType))

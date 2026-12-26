@@ -17,7 +17,7 @@
         :options="kindOptions"
         @change="search"
       /><a-card class="filter-card"
-        ><a-form layout="vertical" :model="filters" @finish="search"
+        ><a-form layout="vertical" :model="filters" @finish="search">
           <a-form-item label="货物类型">
             <a-radio-group v-model:value="cargoType" button-style="solid" @change="search">
               <a-radio-button value="">全部</a-radio-button>

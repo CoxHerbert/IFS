@@ -9,7 +9,7 @@
       },
     }"
     ><SiteNav v-if="!isLogin" />
-    <main :class="['page', { 'auth-layout': isLogin }]"><router-view /></main
+    <main :class="['page', { 'auth-layout': isLogin, 'sky-layout': isSky }]"><router-view /></main
   ></a-config-provider>
 </template>
 <script setup lang="ts">
@@ -20,6 +20,7 @@ import SiteNav from "@/components/SiteNav.vue";
 import { useAuthStore } from "@/stores/auth";
 const auth = useAuthStore(); void auth;
 const route = useRoute(),
-  isLogin = computed(() => route.path === "/pages/login/index");
+  isLogin = computed(() => route.path === "/pages/login/index"),
+  isSky = computed(() => route.path === '/sky' || route.path.startsWith('/sky/'));
 </script>
 

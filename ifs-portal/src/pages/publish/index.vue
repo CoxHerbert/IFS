@@ -273,7 +273,6 @@ async function submitBatch() {
       ...item,
       container: item.cargoType === "bulk" ? "散货" : item.container,
       sailing: item.cargoType === "bulk" ? item.sailing || "" : item.sailing || defaultExpires,
-      sailing: item.sailing || defaultExpires,
       expires: item.expires || defaultExpires,
       quantity: Number(item.quantity),
       price: item.price === "" ? null : Number(item.price),

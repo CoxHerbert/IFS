@@ -8,7 +8,7 @@
         </view>
       </view>
 
-      <view class="result-stage" :class="{ 'template-stage': sourceTemplate && activeTab === 0 }" @touchstart="startSelection" @touchend="finishSelection" @click="selectCell($event)">
+      <view class="result-stage" :class="{ 'template-stage': sourceTemplate && activeTab === 0 }" @click="selectCell($event)">
         <image v-if="activeTab === 0 && sourceTemplate?.sourceImage" class="template-original-image" :src="sourceTemplate.sourceImage" mode="aspectFit" />
         <view v-else-if="activeTab === 0 && sourceTemplate" class="template-original"
           :style="{ width: (sourceTemplate.width / Math.max(sourceTemplate.width, sourceTemplate.height) * 100) + '%', aspectRatio: sourceTemplate.width + ' / ' + sourceTemplate.height, gridTemplateColumns: 'repeat(' + sourceTemplate.width + ', minmax(0, 1fr))', gridTemplateRows: 'repeat(' + sourceTemplate.height + ', minmax(0, 1fr))' }">
@@ -25,22 +25,30 @@
         <button v-for="(tab, index) in tabs" :key="tab" class="tab" :class="{ selected: activeTab === index }" @click="selectTab(index)">{{ tab }}</button>
       </view>
       <view v-if="activeTab === 1" class="edit-panel">
-        <view class="edit-heading"><text>编辑图案</text><text class="hint">选择工具后点按图案</text></view>
+        <view class="edit-heading"><text>编辑图案</text><text class="hint">{{ editHint }}</text></view>
         <view class="edit-tools">
           <button class="tool" :class="{ selected: mirrored }" @click="toggleMirror"><text class="tool-icon">↔</text><text>镜像</text></button>
           <button class="tool" :class="{ selected: removeWhite }" @click="toggleWhite"><text class="tool-icon">□</text><text>去除白底</text></button>
           <button class="tool" :class="{ selected: repairMode }" @click="toggleRepair"><text class="tool-icon">✎</text><text>修复空格</text></button>
           <button class="tool" :class="{ selected: recolorMode }" @click="toggleRecolor"><text class="tool-icon">▧</text><text>区域换色</text></button>
-          <button class="tool" :class="{ selected: selectionMode }" @click="toggleSelection"><text class="tool-icon">☑</text><text>多选</text></button>
         </view>
+        <scroll-view v-if="recolorMode" class="recolor-palette" scroll-x>
+          <button v-for="(color,index) in result.colors" :key="color.code" class="recolor-chip" :class="{ chosen: recolorColorIndex === index }" @click="recolorColorIndex = index">
+            <text class="recolor-swatch" :style="{ backgroundColor: color.hex }" />{{ color.code }}
+          </button>
+        </scroll-view>
         <view class="history-tools">
           <button class="history-button" :disabled="!canUndo" @click="undo">↶ 撤销</button>
           <button class="history-button" :disabled="!canRedo" @click="redo">↷ 重做</button>
         </view>
       </view>
 
-      <button class="primary view-blueprint" :disabled="!preview || redrawing" @click="openBlueprint">{{ redrawing ? '正在更新图纸…' : '查看图纸' }}</button>
+      <view class="result-actions">
+        <button class="save-work" :disabled="redrawing" @click="saveWork">保存作品</button>
+        <button class="primary view-blueprint" :disabled="!preview || redrawing" @click="openBlueprint">{{ redrawing ? '正在更新图纸…' : '查看图纸' }}</button>
+      </view>
       <text v-if="previewError" class="render-error">{{ previewError }}</text>
+      <button v-if="previewError" class="retry-render" :disabled="redrawing" @click="result && renderPreviews(result)">重新生成预览</button>
       <view class="result-details">
         <text class="details-title">{{ usedColors.length }} 种颜色 <text class="hint">(工坊配色)</text></text>
         <text class="hint">尺寸 {{ result.columns }} × {{ result.rows }}　总计 {{ result.total }} 颗拼豆</text>
@@ -67,29 +75,38 @@
 
 <script setup lang="ts">
 import FloatingShare from '@/components/FloatingShare.vue'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { onBackPress, onShareAppMessage } from '@dcloudio/uni-app'
 import { patternTemplates, templateColors } from '@/utils/templates'
-import { activeTab, effectPreview, mirrored, photo, preview, recolorMode, removeWhite, repairMode, redoStack, result, selectedCells, selectionMode, sourceTemplateId, undoStack } from '@/stores/studio'
+import { activeTab, effectPreview, mirrored, photo, preview, recolorMode, removeWhite, repairMode, redoStack, result, selectedCells, sourceTemplateId, undoStack } from '@/stores/studio'
 import { recordShareIntent } from '@/utils/share'
+import { savePatternWork } from '@/utils/patternWorks'
 
 const tabs = ['原图', '效果图']
 const output = ref({ width: 1, height: 1 })
 const effectOutput = ref({ width: 1, height: 1 })
 const redrawing = ref(false)
 const previewError = ref('')
-const touchStart = ref({ x: 0, y: 0 })
+const recolorColorIndex = ref(-1)
+const removedWhiteCells = ref<Record<number, number>>({})
+let allowBack = false
 const sourceTemplate = computed(() => patternTemplates.find(template => template.id === sourceTemplateId.value))
 const usedColors = computed(() => result.value?.colors.filter(color => color.count > 0) ?? [])
 const canUndo = computed(() => undoStack.value.length > 0)
 const canRedo = computed(() => redoStack.value.length > 0)
+const editHint = computed(() => repairMode.value ? '点选空格可补上拼豆' : recolorMode.value ? '先选色号，再点选要替换的格子' : '先选编辑工具，再点按图案')
 
-watch(() => result.value?.cells.join(','), async () => {
-  const pattern = result.value
-  if (!pattern) return
-  try { await renderPreviews(pattern); previewError.value = '' }
-  catch { previewError.value = '图纸预览更新失败，请返回重试。' }
+let redrawTimer: ReturnType<typeof setTimeout> | undefined
+watch(() => result.value?.cells, () => {
+  if (redrawTimer) clearTimeout(redrawTimer)
+  redrawTimer = setTimeout(async () => {
+    const pattern = result.value
+    if (!pattern) return
+    try { await renderPreviews(pattern); previewError.value = '' }
+    catch { previewError.value = '图纸预览更新失败，请返回重试。' }
+  }, 90)
 }, { immediate: true })
+onBeforeUnmount(() => { if (redrawTimer) clearTimeout(redrawTimer) })
 
 async function drawEffectPreview(pattern: NonNullable<typeof result.value>) {
   const cell = 20
@@ -175,6 +192,12 @@ async function renderPreviews(pattern: NonNullable<typeof result.value>) {
 
 function selectTab(index: number) { activeTab.value = index; selectedCells.value = [] }
 function openBlueprint() { if (preview.value) uni.navigateTo({ url: '/pages/blueprint/index' }) }
+function saveWork() {
+  if (!result.value) return
+  const now = Date.now()
+  const saved = savePatternWork({ id: `pattern-${now}`, title: `拼豆作品 ${new Date(now).toLocaleDateString()}`, savedAt: now, pattern: JSON.parse(JSON.stringify(result.value)) })
+  uni.showToast({ title: saved ? '作品已保存到「我的」' : '保存失败，请清理设备空间后重试', icon: 'none' })
+}
 function setCells(cells: number[]) {
   if (!result.value) return
   undoStack.value.push([...result.value.cells])
@@ -199,24 +222,26 @@ function toggleWhite() {
   if (!result.value) return
   removeWhite.value = !removeWhite.value
   const cells = [...result.value.cells]
-  cells.forEach((index, offset) => {
-    if (index >= 0 && ['白', '象牙白'].includes(result.value!.colors[index].name)) cells[offset] = removeWhite.value ? -1 : index
-    else if (index === -1 && !removeWhite.value) cells[offset] = 0
-  })
+  if (removeWhite.value) {
+    const removed: Record<number, number> = {}
+    cells.forEach((index, offset) => {
+      if (index >= 0 && ['白', '象牙白'].includes(result.value!.colors[index].name)) { removed[offset] = index; cells[offset] = -1 }
+    })
+    removedWhiteCells.value = removed
+  } else {
+    Object.entries(removedWhiteCells.value).forEach(([offset, index]) => {
+      const cell = Number(offset)
+      if (cells[cell] === -1) cells[cell] = index
+    })
+    removedWhiteCells.value = {}
+  }
   setCells(cells)
 }
 function toggleRepair() { repairMode.value = !repairMode.value; recolorMode.value = false }
-function toggleRecolor() { recolorMode.value = !recolorMode.value; repairMode.value = false }
-function toggleSelection() { selectionMode.value = !selectionMode.value; if (!selectionMode.value) selectedCells.value = [] }
-function startSelection(event: { touches?: Array<{ clientX: number; clientY: number }> }) {
-  if (!selectionMode.value || !event.touches?.length) return
-  touchStart.value = { x: event.touches[0].clientX, y: event.touches[0].clientY }
-}
-function finishSelection(event: { changedTouches?: Array<{ clientX: number; clientY: number }> }) {
-  if (!selectionMode.value || !event.changedTouches?.length) return
-  const end = event.changedTouches[0]
-  if (Math.hypot(end.clientX - touchStart.value.x, end.clientY - touchStart.value.y) < 12) return
-  selectedCells.value = result.value?.cells.map((_, index) => index) ?? []
+function toggleRecolor() {
+  recolorMode.value = !recolorMode.value
+  repairMode.value = false
+  if (recolorMode.value && result.value) recolorColorIndex.value = Math.max(0, result.value.colors.findIndex(color => color.count > 0))
 }
 function selectCell(event: { detail?: { x?: number; y?: number } }) {
   if (activeTab.value !== 1 || !result.value || (!repairMode.value && !recolorMode.value)) return
@@ -229,7 +254,7 @@ function selectCell(event: { detail?: { x?: number; y?: number } }) {
     if (x < 0 || y < 0 || x >= result.value.columns || y >= result.value.rows) return
     const cells = [...result.value.cells]
     const offset = y * result.value.columns + x
-    const activeColor = result.value.colors.findIndex(color => color.count > 0)
+    const activeColor = recolorMode.value && recolorColorIndex.value >= 0 ? recolorColorIndex.value : result.value.colors.findIndex(color => color.count > 0)
     if (recolorMode.value && activeColor >= 0) cells[offset] = activeColor
     else if (repairMode.value && cells[offset] < 0) cells[offset] = activeColor >= 0 ? activeColor : 0
     setCells(cells)
@@ -258,15 +283,34 @@ function clearResult() {
   activeTab.value = 1
 }
 function backToStudio() { clearResult(); uni.navigateBack() }
-onBackPress(() => { clearResult(); return false })
+onBackPress(() => {
+  if (allowBack) return false
+  uni.showModal({ title: '离开当前图纸？', content: '保存作品后可以随时回来继续编辑。', confirmText: '保存并离开', cancelText: '继续编辑', success: ({ confirm }) => {
+    if (!confirm) return
+    saveWork()
+    clearResult()
+    allowBack = true
+    uni.navigateBack()
+  } })
+  return true
+})
 onShareAppMessage(() => {
   void recordShareIntent('result')
-  return { title: '我用拼豆工坊做了一张拼豆图纸，来看看吧', path: '/pages/studio/index' }
+  return { title: '我用拼豆工坊做了一张拼豆图纸，来看看吧', path: '/pages/index/index' }
 })
 </script>
 
 <style scoped>
 .result-page { max-width: 720px; min-height: 100vh; margin: auto; padding: 14px 17px 26px; box-sizing: border-box; }
+.result-actions { display: flex; gap: 9px; margin-top: 10px; }
+.retry-render { width:auto; margin:7px 0 0; padding:8px 12px; color:#6b4a91; background:#f2eafa; border-radius:8px; font-size:12px; }
+.recolor-palette { width:100%; margin-top:9px; white-space:nowrap; }
+.recolor-chip { display:inline-flex; align-items:center; gap:5px; width:auto; margin:0 6px 0 0; padding:6px 8px; color:#65596d; background:#faf7fc; border:1px solid transparent; border-radius:8px; font-size:10px; }
+.recolor-chip.chosen { color:#5d398f; border-color:#bca0d8; background:#f3ebfa; }
+.recolor-swatch { width:14px; height:14px; border:1px solid rgba(0,0,0,.1); border-radius:4px; }
+.result-actions button { flex: 1; width: auto; margin: 0; padding: 12px 8px; border-radius: 11px; font-size: 14px; }
+.save-work { color: #6b4a91; background: #f2eafa; }
+.view-blueprint { margin-top: 0; }
 .result-topbar { display: flex; align-items: center; gap: 9px; min-height: 52px; margin-bottom: 10px; }
 .back, .result-share { flex: none; width: auto; margin: 0; padding: 8px 11px; color: #5c4c69; background: #f2edf5; border-radius: 10px; font-size: 13px; }
 .result-heading { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 3px; }

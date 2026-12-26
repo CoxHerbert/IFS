@@ -4,7 +4,7 @@
     <text class="subtitle">按豆板实际尺寸生成 A4 打印图，裁剪后即可开始拼豆。</text>
     <template v-if="step===0">
       <view class="source-card"><view class="source-heading"><text>选择图纸来源</text><text class="source-status">{{source?'已选择图纸':'尚未选择'}}</text></view><view class="source-detail"><image v-if="source" :src="source" mode="aspectFit" class="source-thumb" /><view v-else class="source-placeholder">▧</view><view><text class="source-name">{{sourceTitle || '相册图纸'}}</text><text class="hint">选择下方尺寸后，进入裁剪预览</text></view></view><view class="button-row"><button class="orange" @click="choose">从相册选择</button><button class="light" @click="showHistory=!showHistory">{{showHistory?'收起图纸记录':'去看图纸记录'}}</button></view><button class="current-button" :disabled="!currentPreview" @click="useCurrent">使用当前生成的图纸</button></view>
-      <view v-if="showHistory" class="source-card"><text class="section-title">本机作品记录</text><text v-if="!works.length" class="hint">暂无保存的画豆作品，可从相册选择已下载的图纸。</text><button v-for="work in works" :key="work.id" :disabled="busy" class="work-button" @click="useWork(work)">{{work.title}} · {{work.size}}×{{work.size}}</button></view>
+      <view v-if="showHistory" class="source-card"><text class="section-title">本机作品记录</text><text v-if="!works.length" class="hint">暂无保存的作品，可从相册选择已下载的图纸。</text><button v-for="work in works" :key="work.id" :disabled="busy" class="work-button" @click="useWork(work)">{{work.title}} · {{work.columns}}×{{work.rows}}</button></view>
       <text class="section-title">选择豆板尺寸</text><button v-for="(item,index) in printBoards" :key="item.label" class="board-option" :class="{chosen:board===index}" :disabled="busy" @click="startCrop(index)"><text>{{item.label}}</text><text class="option-arrow">{{board===index?'✓':'›'}}</text></button>
     </template>
     <template v-else-if="step===1">
@@ -34,6 +34,7 @@ import ImageToolViewport from './ImageToolViewport.vue'
 import { preview as currentPreview } from '@/stores/studio'
 import { convertPixels } from '@/utils/pattern'
 import { printBoards, printPlacement, type PrintAlignment } from '@/utils/image-tools'
+import { readPatternWorks } from '@/utils/patternWorks'
 const instance=getCurrentInstance()!.proxy!
 const source=ref(''),sourceTitle=ref(''),step=ref(0),board=ref(0),showHistory=ref(false),cropReady=ref(false),busy=ref(false),cropped=ref(''),generated=ref(''),showGrid=ref(false),alignment=ref<PrintAlignment>('center')
 const cropper=ref<InstanceType<typeof ImageToolViewport>>()
@@ -41,8 +42,13 @@ const alignments: {id:PrintAlignment;label:string}[]=[{id:'center',label:'居中
 const placement=computed(()=>printPlacement(printBoards[board.value].mm,alignment.value))
 const artStyle=computed(()=>({left:placement.value.x/210*100+'%',top:placement.value.y/297*100+'%',width:placement.value.size/210*100+'%',height:placement.value.size/297*100+'%'}))
 const gridStyle=computed(()=>({...artStyle.value,backgroundSize:`${100/printBoards[board.value].cells}% ${100/printBoards[board.value].cells}%`}))
-type Work={id:number;title:string;size:number;cells:number[];colors?:{hex:string}[]}
-function readWorks(): Work[]{try{const data=uni.getStorageSync('bead-works');return Array.isArray(data)?data.filter(w=>w&&Number.isInteger(w.size)&&w.size>0&&w.size<=256&&Array.isArray(w.cells)&&w.cells.length===w.size*w.size).slice(0,30):[]}catch{return[]}}
+type Work={id:number|string;title:string;size?:number;columns:number;rows:number;cells:number[];colors?:{hex:string}[]}
+function readWorks(): Work[]{
+  let legacy:Work[]=[]
+  try{const data=uni.getStorageSync('bead-works');if(Array.isArray(data))legacy=data.filter(w=>w&&Number.isInteger(w.size)&&w.size>0&&w.size<=256&&Array.isArray(w.cells)&&w.cells.length===w.size*w.size).map(w=>({...w,columns:w.size,rows:w.size}))}catch{}
+  const saved:Work[]=readPatternWorks().filter(w=>Number.isInteger(w.pattern.columns)&&Number.isInteger(w.pattern.rows)&&w.pattern.columns>0&&w.pattern.rows>0&&w.pattern.cells.length===w.pattern.columns*w.pattern.rows).map(w=>({id:`pattern-${w.id}`,title:w.title,columns:w.pattern.columns,rows:w.pattern.rows,cells:w.pattern.cells,colors:w.pattern.colors}))
+  return [...saved,...legacy].slice(0,50)
+}
 const works=ref<Work[]>(readWorks())
 function toggleGrid(event: any){showGrid.value=event.detail.value}
 function choose(){uni.chooseImage({count:1,sizeType:['original'],sourceType:['album'],success:r=>{source.value=r.tempFilePaths[0];sourceTitle.value='相册图纸';generated.value='';cropReady.value=false}})}
@@ -54,9 +60,9 @@ async function useWork(work:Work){
   if(busy.value)return;busy.value=true
   try{
     const palette=work.colors||convertPixels(new Uint8ClampedArray()).colors
-    const ctx=uni.createCanvasContext('pattern-print-work',instance),cell=1400/work.size
+    const columns=work.columns||work.size||1,rows=work.rows||work.size||1,ctx=uni.createCanvasContext('pattern-print-work',instance),cell=1400/Math.max(columns,rows),offsetX=(1400-columns*cell)/2,offsetY=(1400-rows*cell)/2
     ctx.setFillStyle('#fff');ctx.fillRect(0,0,1400,1400)
-    work.cells.forEach((value,i)=>{const hex=palette[value]?.hex;if(value>=0&&hex&&/^#[0-9a-f]{6}$/i.test(hex)){ctx.setFillStyle(hex);ctx.fillRect(i%work.size*cell,Math.floor(i/work.size)*cell,cell+.1,cell+.1)}})
+    work.cells.forEach((value,i)=>{const hex=palette[value]?.hex;if(value>=0&&hex&&/^#[0-9a-f]{6}$/i.test(hex)){ctx.setFillStyle(hex);ctx.fillRect(offsetX+i%columns*cell,offsetY+Math.floor(i/columns)*cell,cell+.1,cell+.1)}})
     await new Promise<void>(resolve=>ctx.draw(false,resolve))
     source.value=await new Promise<string>((resolve,reject)=>uni.canvasToTempFilePath({canvasId:'pattern-print-work',width:1400,height:1400,destWidth:1400,destHeight:1400,fileType:'png',success:r=>resolve(r.tempFilePath),fail:reject},instance))
     sourceTitle.value=work.title||'本机作品';showHistory.value=false

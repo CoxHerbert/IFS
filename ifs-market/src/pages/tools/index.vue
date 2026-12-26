@@ -28,7 +28,7 @@ import { onLoad, onShareAppMessage } from '@dcloudio/uni-app'
 import { recordShareIntent } from '@/utils/share'
 onShareAppMessage(() => {
   void recordShareIntent('tools')
-  return { title: '来拼豆工坊，制作你的拼豆图纸', path: '/pages/studio/index' }
+  return { title: '来拼豆工坊，制作你的拼豆图纸', path: '/pages/index/index' }
 })
 import FloatingShare from '@/components/FloatingShare.vue'
 import ColorRecognitionTool from '@/components/ColorRecognitionTool.vue'
