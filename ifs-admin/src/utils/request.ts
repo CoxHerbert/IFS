@@ -9,8 +9,6 @@ import { saveAs } from 'file-saver'
 
 let closeDownloadLoading
 
-axios.defaults.headers['Content-Type'] = 'application/json;charset=utf-8'
-
 const service = axios.create({
   baseURL: import.meta.env.VITE_APP_BASE_API,
   timeout: 10000
@@ -26,7 +24,7 @@ service.interceptors.request.use(
     }
 
     if (config.method === 'get' && config.params) {
-      let url = `${config.url}?${tansParams(config.params)}`
+      let url = `${config.url}${config.url.includes('?') ? '&' : '?'}${tansParams(config.params)}`
       url = url.slice(0, -1)
       config.params = {}
       config.url = url
@@ -42,8 +40,8 @@ service.interceptors.response.use(
     const code = res.data.code || 200
     const msg = errorCode[code] || res.data.msg || errorCode.default
 
-    if (res.request.responseType === 'blob' || res.request.responseType === 'arraybuffer') {
-      return res.data
+    if (res.config.responseType === 'blob' || res.config.responseType === 'arraybuffer') {
+      return res.config.returnResponse ? res : res.data
     }
 
     if (code === 401) {
@@ -125,6 +123,11 @@ export function download(url, params, filename) {
       closeDownloadLoading = undefined
       return Promise.reject(error)
     })
+}
+
+// Downloads share authentication, timeout and error handling while retaining response headers.
+export function requestFile(config) {
+  return service.request({ ...config, responseType: 'blob', returnResponse: true })
 }
 
 export default service

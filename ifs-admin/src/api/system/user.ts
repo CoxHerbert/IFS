@@ -128,3 +128,8 @@ export function updateAuthRole(data) {
 }
 
 
+
+// Import users through the same authenticated request layer as other APIs.
+export function importUsers(data: FormData, updateSupport: number) {
+  return request({ url: '/system/user/importData', method: 'post', params: { updateSupport }, data })
+}

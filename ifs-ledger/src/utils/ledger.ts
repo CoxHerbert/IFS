@@ -1,3 +1,5 @@
+import { request } from './http'
+
 export type LedgerRecord = {
   id: string
   date: string
@@ -20,30 +22,10 @@ export type LocalAccount = { accountId: number; displayName: string; loginId: st
 export type LocalProfile = { uid: string; nickname: string; phone: string; email: string; avatarKey?: string; avatarFrameKey?: string; avatar?: string }
 export type LedgerImportBatch = { batchId: string; source: 'wechat' | 'alipay'; fileName: string; importedAt: string; importedCount: number; duplicateCount: number }
 
-type ApiEnvelope<T> = { code: number; msg: string; data: T }
 type AuthResult = { accountId: number; uid: string; loginId: string; token: string; cloudSyncEnabled: boolean; inviterUid?: string }
 export type RegisterCaptcha = { uuid: string; img: string }
 export type AccountProfile = { nickname: string; avatarKey: string; avatarFrameKey: string }
 export type ReferralSummary = { invitedCount: number; inviteStars: number; avatarFrameUnlocked: boolean; nextFrameAt: number }
-const API_BASE = import.meta.env.VITE_LEDGER_API_BASE || '/ledger-api'
-
-function request<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', data?: unknown, token?: string): Promise<T> {
-  return new Promise((resolve, reject) => {
-    uni.request({
-      url: `${API_BASE}${path}`,
-      method,
-      data,
-      header: token ? { Authorization: `Bearer ${token}` } : {},
-      success: response => {
-        const body = response.data as ApiEnvelope<T>
-        if (body?.code !== 200) reject(new Error(body?.msg || '请求失败'))
-        else resolve(body.data)
-      },
-      fail: error => reject(new Error(error.errMsg || '网络连接失败')),
-    })
-  })
-}
-
 export async function fetchRegisterCaptcha() {
   return request<RegisterCaptcha>('/ledger/auth/captcha', 'GET')
 }

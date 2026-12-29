@@ -7,6 +7,7 @@
 ## 前端运行配置
 
 - [前端运行配置](frontend-runtime-config.md)
+- [Axios 请求封装](http-clients.md)
 ## Agent Runtime Configuration
 
 - [Agent Runtime Configuration](agent-runtime-config.md)

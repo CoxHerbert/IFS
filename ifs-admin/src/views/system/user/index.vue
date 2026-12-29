@@ -108,13 +108,10 @@
       @cancel="upload.open = false"
     >
       <a-upload-dragger
-        ref="uploadRef"
         v-model:file-list="uploadFileList"
         name="file"
         :max-count="1"
         accept=".xlsx,.xls"
-        :headers="upload.headers"
-        :action="upload.url + '?updateSupport=' + upload.updateSupport"
         :disabled="upload.isUploading"
         :before-upload="beforeUpload"
         @change="handleUploadChange"
@@ -143,10 +140,10 @@
 
 <script setup name="User">
 import { InboxOutlined } from "@ant-design/icons-vue";
-import { getToken } from "@/utils/auth";
 import { listDept } from "@/api/system/dept";
 import {
   addUser,
+  importUsers,
   changeUserStatus,
   delUser,
   getUser,
@@ -159,7 +156,6 @@ const router = useRouter();
 const { proxy } = getCurrentInstance();
 const { sys_normal_disable, sys_user_sex } = proxy.useDict("sys_normal_disable", "sys_user_sex");
 
-const uploadRef = ref();
 const userFormRef = ref();
 const resetPwdFormRef = ref();
 
@@ -237,11 +233,7 @@ const upload = reactive({
   open: false,
   title: "",
   isUploading: false,
-  updateSupport: 0,
-  headers: {
-    Authorization: "Bearer " + getToken()
-  },
-  url: import.meta.env.VITE_APP_BASE_API + "system/user/importData"
+  updateSupport: 0
 });
 
 const sysNormalDisableOptions = computed(() => sys_normal_disable.value || []);
@@ -440,29 +432,26 @@ function beforeUpload() {
 
 function handleUploadChange(info) {
   uploadFileList.value = info.fileList.slice(-1);
-  if (info.file.status === "uploading") {
-    upload.isUploading = true;
-  }
-  if (info.file.status === "done") {
-    upload.open = false;
-    upload.isUploading = false;
-    uploadFileList.value = [];
-    proxy.$alert(info.file.response.msg, "导入结果", { dangerouslyUseHTMLString: true });
-    getList();
-  }
-  if (info.file.status === "error") {
-    upload.isUploading = false;
-    proxy.$modal.msgError("上传失败");
-  }
 }
 
-function submitFileForm() {
+async function submitFileForm() {
+  if (upload.isUploading) return;
   if (!uploadFileList.value.length) {
     proxy.$modal.msgError("请选择要上传的文件");
     return;
   }
   upload.isUploading = true;
-  uploadRef.value?.upload?.(uploadFileList.value[0]);
+  try {
+    const selected = uploadFileList.value[0];
+    const data = new FormData();
+    data.append('file', selected.originFileObj || selected);
+    const response = await importUsers(data, upload.updateSupport);
+    upload.open = false;
+    uploadFileList.value = [];
+    proxy.$alert(response.msg, "导入结果", { dangerouslyUseHTMLString: true });
+    getList();
+  } catch { /* The request layer displays the error; keep the file available for retry. */ }
+  finally { upload.isUploading = false; }
 }
 
 function resetFormModel() {

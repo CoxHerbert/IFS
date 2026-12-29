@@ -27,7 +27,7 @@
     "@wangeditor/editor": "^5.1.23",
     "@wangeditor/editor-for-vue": "^5.1.12",
     "ant-design-vue": "^4.2.6",
-    "axios": "0.24.0",
+    "axios": "1.23.0",
     "echarts": "5.2.1",
     "file-saver": "2.0.5",
     "fuse.js": "6.4.6",

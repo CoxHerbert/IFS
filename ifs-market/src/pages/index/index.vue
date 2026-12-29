@@ -103,6 +103,7 @@
 <script setup lang="ts">
 import { onShareAppMessage } from '@dcloudio/uni-app'
 import { recordShareIntent } from '@/utils/share'
+import { uploadFile } from '@/utils/http'
 onShareAppMessage(() => {
   void recordShareIntent('studio')
   return { title: '来拼豆工坊，制作你的拼豆图纸', path: '/pages/index/index' }
@@ -345,23 +346,10 @@ async function checkImageSafety(path: string, width: number, height: number) {
       success: image => resolve(image.tempFilePath), fail: reject,
     }))
   })
-  return new Promise<string>((resolve, reject) => {
-    uni.uploadFile({
-      url: 'https://market.baozenan.online/admin-api/market/bead/image-check',
-      filePath,
-      name: 'media',
-      timeout: 15000,
-      success: response => {
-        if (response.statusCode !== 200) {
-          resolve('unavailable')
-          return
-        }
-        try { resolve(JSON.parse(response.data).status) }
-        catch (error) { reject(error) }
-      },
-      fail: reject,
-    })
-  })
+  try {
+    const response = await uploadFile<{ status: string }>('/market/bead/image-check', filePath, 'media')
+    return response.status
+  } catch { return 'unavailable' }
 }
 // #endif
 

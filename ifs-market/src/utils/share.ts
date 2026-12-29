@@ -1,33 +1,19 @@
+import { request } from './http'
+
 export function recordShareIntent(page: string) {
   // #ifdef MP-WEIXIN
-  const apiBase = 'https://market.baozenan.online/admin-api'
-  const tokenKey = 'bead-market-token'
-  const send = (token: string) => uni.request({
-    url: `${apiBase}/market/shares`, method: 'POST',
-    header: { Authorization: `Bearer ${token}` },
-    data: { page },
-  })
-  const token = uni.getStorageSync(tokenKey) as string
-  if (token) {
-    send(token)
-    return
-  }
-  uni.login({
-    provider: 'weixin',
-    success: ({ code }) => {
+  void (async () => {
+    const tokenKey = 'bead-market-token'
+    let token = uni.getStorageSync(tokenKey) as string
+    if (!token) {
+      const code = await new Promise<string>((resolve, reject) => uni.login({ provider: 'weixin', success: result => resolve(result.code), fail: reject }))
       if (!code) return
-      uni.request({
-        url: `${apiBase}/market/auth/wechat`, method: 'POST', data: { code },
-        success: response => {
-          const body = response.data as { data?: { token?: string } }
-          const nextToken = body?.data?.token
-          if (nextToken) {
-            uni.setStorageSync(tokenKey, nextToken)
-            send(nextToken)
-          }
-        },
-      })
-    },
-  })
+      const result = await request<{ token: string }>('/market/auth/wechat', { method: 'POST', data: { code } })
+      if (!result.token) return
+      token = result.token
+      uni.setStorageSync(tokenKey, token)
+    }
+    await request('/market/shares', { method: 'POST', data: { page }, headers: { Authorization: 'Bearer ' + token } })
+  })().catch(() => { /* Share telemetry must not interrupt the native share flow. */ })
   // #endif
 }
