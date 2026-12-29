@@ -1,16 +1,16 @@
 <template>
   <main class="bird-home">
     <div class="home-cloud home-cloud-one"/><div class="home-cloud home-cloud-two"/><div class="home-orbit orbit-one"/><div class="home-orbit orbit-two"/>
-    <header class="home-header"><router-link to="/pages/hall/index" class="portal-link">← 返回门户</router-link><span class="island-mark">✦　天空岛</span><span class="header-note">DRAW · FLY · SHARE</span></header>
+    <header class="home-header"><router-link to="/draw" class="portal-link">无需登录，直接画鸟 ↗</router-link><span class="island-mark">✦　天空岛</span><span class="header-note">DRAW · FLY · SHARE</span></header>
     <section class="home-hero">
       <span class="eyebrow">A LITTLE SKY FOR EVERYONE</span>
       <h1>画一只鸟，<br/><em>让它自由飞翔。</em></h1>
       <p>把你的想象画下来，放进大家共同的天空。</p>
       <div class="home-actions">
-        <router-link class="home-action primary" to="/sky/draw"><span class="action-icon">✎</span><span><strong>去画一只鸟</strong><small>画画、取名，再放飞</small></span><b>↗</b></router-link>
-        <router-link class="home-action secondary" to="/sky/fly"><span class="action-icon">☁</span><span><strong>看所有飞鸟</strong><small>看看大家画的鸟</small></span><b>↗</b></router-link>
+        <router-link class="home-action primary" to="/draw"><span class="action-icon">✎</span><span><strong>去画一只鸟</strong><small>画画、取名，再放飞</small></span><b>↗</b></router-link>
+        <router-link class="home-action secondary" to="/fly"><span class="action-icon">☁</span><span><strong>看所有飞鸟</strong><small>看看大家画的鸟</small></span><b>↗</b></router-link>
       </div>
-      <router-link class="quiet-link" to="/sky/fly">已经画好了？去天空看看　→</router-link>
+      <router-link class="quiet-link" to="/fly">已经画好了？去天空看看　→</router-link>
     </section>
     <footer class="home-footer"><span>每一只鸟，都来自一份真实的想象。</span><span>✧　天空岛</span></footer>
   </main>

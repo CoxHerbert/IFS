@@ -2,7 +2,7 @@ package market
 
 import (
 	"baize/app/common/datasource"
-	"baize/app/constant/constants"
+	"baize/app/setting"
 	"baize/app/utils/fileType"
 	"baize/app/utils/fileUploadUtils"
 	"io"
@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	uuid "github.com/satori/go.uuid"
 )
 
 type skyBirdRecord struct {
@@ -24,7 +25,20 @@ type skyBirdRecord struct {
 	Liked     bool   `db:"liked" json:"liked"`
 }
 
-const skyBirdImagePath = "sky-bird"
+const skyBirdImagePath = "/sky-bird"
+
+// The anonymous browser identity is scoped to sky ownership and likes only.
+func skyVisitor(c *gin.Context) string {
+	if value, err := c.Cookie("sky_visitor"); err == nil {
+		if id, err := uuid.FromString(value); err == nil && id != uuid.Nil {
+			return id.String()
+		}
+	}
+	id := uuid.NewV4().String()
+	c.SetSameSite(http.SameSiteLaxMode)
+	c.SetCookie("sky_visitor", id, 365*24*60*60, "/", "", c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https", true)
+	return id
+}
 
 func skyBirds(c *gin.Context) {
 	size, offset := pageBounds(c)
@@ -35,13 +49,9 @@ func skyBirds(c *gin.Context) {
 		return
 	}
 	rows := []skyBirdRecord{}
-	liked := "0"
-	args := []interface{}{size, offset}
-	if parts := strings.SplitN(c.GetHeader("Authorization"), " ", 2); len(parts) == 2 && parts[0] == "Bearer" {
-		if claims, err := parseToken(parts[1]); err == nil {
-			liked = "EXISTS(SELECT 1 FROM market_sky_bird_like k WHERE k.bird_id=b.id AND k.account_id=" + strconv.FormatInt(claims.AccountID, 10) + ")"
-		}
-	}
+	visitor := skyVisitor(c)
+	liked := "EXISTS(SELECT 1 FROM market_sky_bird_visitor_like k WHERE k.bird_id=b.id AND k.visitor_id=?)"
+	args := []interface{}{visitor, size, offset}
 	if err := db.Select(&rows, `SELECT b.id,b.name,CONCAT('/market/sky/birds/',b.id,'/image') image_url,b.likes,DATE_FORMAT(b.created_at,'%Y-%m-%d %H:%i') created_at,`+liked+` liked FROM market_sky_bird b WHERE b.status='active' ORDER BY b.created_at DESC,b.id DESC LIMIT ? OFFSET ?`, args...); err != nil {
 		dbError(c)
 		return
@@ -50,7 +60,7 @@ func skyBirds(c *gin.Context) {
 }
 
 func submitSkyBird(c *gin.Context) {
-	account, _ := accountID(c)
+	visitor := skyVisitor(c)
 	name := strings.TrimSpace(c.PostForm("name"))
 	if name == "" || len([]rune(name)) > 32 {
 		fail(c, "请填写1至32个字符的鸟名字")
@@ -83,7 +93,7 @@ func submitSkyBird(c *gin.Context) {
 		fail(c, "图片保存失败，请重试")
 		return
 	}
-	result, err := datasource.GetMasterDb().Exec("INSERT INTO market_sky_bird(account_id,name,image_path,status) VALUES(?,?,?,'active')", account, name, image)
+	result, err := datasource.GetMasterDb().Exec("INSERT INTO market_sky_bird(visitor_id,name,image_path,status) VALUES(?,?,?,'active')", visitor, name, image)
 	if err != nil {
 		dbError(c)
 		return
@@ -97,14 +107,14 @@ func submitSkyBird(c *gin.Context) {
 }
 
 func skyBirdImage(c *gin.Context) {
-	redirectSkyBirdImage(c, true)
+	serveSkyBirdImage(c, true)
 }
 
 func adminSkyBirdImage(c *gin.Context) {
-	redirectSkyBirdImage(c, false)
+	serveSkyBirdImage(c, false)
 }
 
-func redirectSkyBirdImage(c *gin.Context, activeOnly bool) {
+func serveSkyBirdImage(c *gin.Context, activeOnly bool) {
 	var path string
 	query := "SELECT image_path FROM market_sky_bird WHERE id=?"
 	if activeOnly {
@@ -114,11 +124,12 @@ func redirectSkyBirdImage(c *gin.Context, activeOnly bool) {
 		c.Status(http.StatusNotFound)
 		return
 	}
-	c.Redirect(http.StatusTemporaryRedirect, constants.ResourcePrefix+"/"+strings.TrimLeft(path, "/"))
+	// Match the upload path exactly, including legacy paths without a leading slash.
+	c.File(setting.Conf.Profile + path)
 }
 
 func toggleSkyLike(c *gin.Context) {
-	account, _ := accountID(c)
+	visitor := skyVisitor(c)
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil || id < 1 {
 		fail(c, "小鸟不存在")
@@ -140,15 +151,18 @@ func toggleSkyLike(c *gin.Context) {
 		return
 	}
 	var existing int
-	_ = tx.Get(&existing, "SELECT COUNT(*) FROM market_sky_bird_like WHERE bird_id=? AND account_id=?", id, account)
+	if err = tx.Get(&existing, "SELECT COUNT(*) FROM market_sky_bird_visitor_like WHERE bird_id=? AND visitor_id=?", id, visitor); err != nil {
+		dbError(c)
+		return
+	}
 	liked := existing == 0
 	if liked {
-		_, err = tx.Exec("INSERT INTO market_sky_bird_like(bird_id,account_id) VALUES(?,?)", id, account)
+		_, err = tx.Exec("INSERT INTO market_sky_bird_visitor_like(bird_id,visitor_id) VALUES(?,?)", id, visitor)
 		if err == nil {
 			_, err = tx.Exec("UPDATE market_sky_bird SET likes=likes+1 WHERE id=?", id)
 		}
 	} else {
-		_, err = tx.Exec("DELETE FROM market_sky_bird_like WHERE bird_id=? AND account_id=?", id, account)
+		_, err = tx.Exec("DELETE FROM market_sky_bird_visitor_like WHERE bird_id=? AND visitor_id=?", id, visitor)
 		if err == nil {
 			_, err = tx.Exec("UPDATE market_sky_bird SET likes=GREATEST(likes-1,0) WHERE id=?", id)
 		}
@@ -170,16 +184,16 @@ func toggleSkyLike(c *gin.Context) {
 }
 
 func mySkyBirds(c *gin.Context) {
-	account, _ := accountID(c)
+	visitor := skyVisitor(c)
 	size, offset := pageBounds(c)
 	db := datasource.GetMasterDb()
 	var total int64
-	if err := db.Get(&total, "SELECT COUNT(*) FROM market_sky_bird WHERE account_id=?", account); err != nil {
+	if err := db.Get(&total, "SELECT COUNT(*) FROM market_sky_bird WHERE visitor_id=?", visitor); err != nil {
 		dbError(c)
 		return
 	}
 	rows := []skyBirdRecord{}
-	if err := db.Select(&rows, `SELECT id,name,CONCAT('/market/sky/birds/',id,'/image') image_url,likes,DATE_FORMAT(created_at,'%Y-%m-%d %H:%i') created_at,status,0 liked FROM market_sky_bird WHERE account_id=? ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?`, account, size, offset); err != nil {
+	if err := db.Select(&rows, `SELECT id,name,CONCAT('/market/sky/birds/',id,'/image') image_url,likes,DATE_FORMAT(created_at,'%Y-%m-%d %H:%i') created_at,status,0 liked FROM market_sky_bird WHERE visitor_id=? ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?`, visitor, size, offset); err != nil {
 		dbError(c)
 		return
 	}
@@ -200,13 +214,13 @@ func adminSkyBirds(c *gin.Context) {
 	}
 	db := datasource.GetMasterDb()
 	var total int64
-	if err := db.Get(&total, "SELECT COUNT(*) FROM market_sky_bird b JOIN market_account a ON a.id=b.account_id"+where, args...); err != nil {
+	if err := db.Get(&total, "SELECT COUNT(*) FROM market_sky_bird b LEFT JOIN market_account a ON a.id=b.account_id"+where, args...); err != nil {
 		dbError(c)
 		return
 	}
 	rows := []skyBirdRecord{}
 	paged := append(append([]interface{}{}, args...), size, offset)
-	if err := db.Select(&rows, `SELECT b.id,b.name,CONCAT('/market/sky/birds/',b.id,'/image') image_url,b.likes,DATE_FORMAT(b.created_at,'%Y-%m-%d %H:%i') created_at,b.status,a.login author,0 liked FROM market_sky_bird b JOIN market_account a ON a.id=b.account_id`+where+" ORDER BY b.likes DESC,b.created_at DESC LIMIT ? OFFSET ?", paged...); err != nil {
+	if err := db.Select(&rows, `SELECT b.id,b.name,CONCAT('/market/sky/birds/',b.id,'/image') image_url,b.likes,DATE_FORMAT(b.created_at,'%Y-%m-%d %H:%i') created_at,b.status,COALESCE(a.login,'匿名画家') author,0 liked FROM market_sky_bird b LEFT JOIN market_account a ON a.id=b.account_id`+where+" ORDER BY b.likes DESC,b.created_at DESC LIMIT ? OFFSET ?", paged...); err != nil {
 		dbError(c)
 		return
 	}

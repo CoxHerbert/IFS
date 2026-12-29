@@ -1,5 +1,5 @@
 <template>
-  <header v-if="!isSky" class="site-header">
+  <header class="site-header">
     <router-link to="/" class="brand"
       ><img class="brand-mark" src="/ifs-mark.svg" alt="IFS 海运供需" />
       ><span>海运供需<small>连接航线与商机</small></span></router-link
@@ -15,7 +15,6 @@
   </header>
 </template>
 <script setup>
-import { computed } from "vue";
 import { useRoute } from "vue-router";
 import {
   HomeOutlined,
@@ -26,7 +25,6 @@ import {
   MessageOutlined,
 } from "@ant-design/icons-vue";
 const route = useRoute(),
-  isSky = computed(() => route.path === '/sky' || route.path.startsWith('/sky/')),
   items = [
     { path: "/pages/hall/index", label: "大厅", icon: HomeOutlined },
     { path: "/sky", label: "天空岛", icon: HighlightOutlined },

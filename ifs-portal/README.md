@@ -22,3 +22,7 @@ npm run preview
 先执行 `../server/sql/20261202_market.sql`，为管理员分配相关权限。门户保留登录注册、验证码、供给/需求筛选、分页、联系申请、举报、单条发布、群消息批量导入、发布编辑下架、企业资料与认证状态、修改密码等功能。
 
 PC 使用顶部导航、宽屏筛选和双列信息卡片；手机使用底部导航和单列卡片。仅提供信息联系，不提供订舱、收款、履约或站内聊天。
+
+## 天空岛独立站
+
+画鸟功能已拆分至 ../ifs-sky。门户 /sky、/sky/draw、/sky/fly 和 /pages/birds/index 跳转到 http://sky.baozenan.online，并保留飞鸟查询参数。可用 VITE_SKY_URL 配置目标地址；本地联调设置为 http://localhost:5174。

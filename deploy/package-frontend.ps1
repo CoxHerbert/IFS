@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('admin', 'portal', 'ledger', 'market', 'all')]
+    [ValidateSet('admin', 'portal', 'ledger', 'market', 'sky', 'all')]
     [string]$Target = 'all'
 )
 
@@ -11,14 +11,14 @@ function Build-Frontend([string]$Name) {
     $projectDir = Join-Path $repoRoot "ifs-$Name"
     Push-Location $projectDir
     try {
-        $packageManager = if ($Name -in @('portal', 'market')) { 'npm' } else { 'pnpm' }
+        $packageManager = if ($Name -in @('portal', 'market', 'sky')) { 'npm' } else { 'pnpm' }
         if (-not (Get-Command $packageManager -ErrorAction SilentlyContinue)) {
             throw "$packageManager is required. Install it and retry."
         }
         $previousCi = $env:CI
         try {
             $env:CI = 'true'
-            if ($Name -in @('portal', 'market')) {
+            if ($Name -in @('portal', 'market', 'sky')) {
                 npm ci
             } else {
                 pnpm install --frozen-lockfile
@@ -30,14 +30,14 @@ function Build-Frontend([string]$Name) {
         }
         if ($installExitCode -ne 0) { throw "$packageManager install failed for ifs-$Name" }
 
-        if ($Name -eq 'portal') {
+        if ($Name -in @('portal', 'sky')) {
             npm run typecheck
         }
         if ($LASTEXITCODE -ne 0) { throw "Type check failed for ifs-$Name" }
 
         if ($Name -eq 'admin') {
             pnpm run build:prod
-        } elseif ($Name -eq 'portal') {
+        } elseif ($Name -in @('portal', 'sky')) {
             npm run build
         } elseif ($Name -eq 'market') {
             npm run build:h5
@@ -96,3 +96,5 @@ if ($Target -eq 'all' -or $Target -eq 'admin') { Build-Frontend 'admin' }
 if ($Target -eq 'all' -or $Target -eq 'portal') { Build-Frontend 'portal' }
 if ($Target -eq 'all' -or $Target -eq 'ledger') { Build-Frontend 'ledger' }
 if ($Target -eq 'all' -or $Target -eq 'market') { Build-Frontend 'market' }
+
+if ($Target -eq 'all' -or $Target -eq 'sky') { Build-Frontend 'sky' }

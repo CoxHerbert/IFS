@@ -25,8 +25,6 @@ input,
 textarea {
   touch-action: manipulation;
 }
-.page.sky-layout { max-width: none; min-height: 100dvh; margin: 0; padding: 0; }
-body:has(.sky-layout) { overflow: hidden; background: #c5e4f5; }
 .site-header {
   height: 76px;
   background: #fff;
@@ -363,7 +361,6 @@ body:has(.sky-layout) { overflow: hidden; background: #c5e4f5; }
   .page {
     padding: 24px 16px 100px;
   }
-  .page.sky-layout { min-height: 100dvh; padding: 0; }
   .page-intro {
     margin-bottom: 22px;
   }

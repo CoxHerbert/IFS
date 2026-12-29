@@ -1,0 +1,24 @@
+{
+  "name": "ifs-sky",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "vue-tsc --noEmit",
+    "build": "npm run typecheck && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "ant-design-vue": "4.2.6",
+    "pinia": "^4.1.0",
+    "vue": "^3.5.13",
+    "vue-router": "^4.4.3"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.1.4",
+    "typescript": "^5.7.3",
+    "vite": "^5.4.8",
+    "vue-tsc": "^3.3.14"
+  }
+}

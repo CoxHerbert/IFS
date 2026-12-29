@@ -27,3 +27,8 @@ yarn.lock
 
 !ifs-market/package-lock.json
 !ifs-portal/package-lock.json
+
+!ifs-sky/package-lock.json
+
+# Local uploaded artwork
+/server/profile/
