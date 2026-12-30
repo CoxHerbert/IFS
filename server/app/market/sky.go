@@ -5,10 +5,15 @@ import (
 	"baize/app/setting"
 	"baize/app/utils/fileType"
 	"baize/app/utils/fileUploadUtils"
+	"image"
+	"image/png"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/gin-gonic/gin"
 	uuid "github.com/satori/go.uuid"
@@ -41,6 +46,40 @@ func skyVisitor(c *gin.Context) string {
 }
 
 func skyBirds(c *gin.Context) {
+	if c.Query("mode") == "flight" {
+		before, _ := strconv.ParseInt(c.Query("before"), 10, 64)
+		rows := []skyBirdRecord{}
+		query := "SELECT b.id,b.name,CONCAT('/market/sky/birds/',b.id,'/image') image_url,b.likes,DATE_FORMAT(b.created_at,'%Y-%m-%d %H:%i') created_at,EXISTS(SELECT 1 FROM market_sky_bird_visitor_like k WHERE k.bird_id=b.id AND k.visitor_id=?) liked FROM market_sky_bird b WHERE b.status='active'"
+		args := []interface{}{skyVisitor(c)}
+		if before > 0 {
+			query += " AND b.id<?"
+			args = append(args, before)
+		}
+		query += " ORDER BY b.id DESC LIMIT 13"
+		if err := datasource.GetMasterDb().Select(&rows, query, args...); err != nil {
+			dbError(c)
+			return
+		}
+		more := len(rows) > 12
+		if more {
+			rows = rows[:12]
+		}
+		var cursor int64
+		if len(rows) > 0 {
+			cursor = rows[len(rows)-1].ID
+		}
+		var focus *skyBirdRecord
+		if id, err := strconv.ParseInt(c.Query("focus"), 10, 64); err == nil && id > 0 {
+			candidate := skyBirdRecord{}
+			q := "SELECT b.id,b.name,CONCAT('/market/sky/birds/',b.id,'/image') image_url,b.likes,DATE_FORMAT(b.created_at,'%Y-%m-%d %H:%i') created_at,EXISTS(SELECT 1 FROM market_sky_bird_visitor_like k WHERE k.bird_id=b.id AND k.visitor_id=?) liked FROM market_sky_bird b WHERE b.status='active' AND b.id=?"
+			if datasource.GetMasterDb().Get(&candidate, q, skyVisitor(c), id) == nil {
+				focus = &candidate
+			}
+		}
+		ok(c, gin.H{"rows": rows, "nextCursor": cursor, "hasMore": more, "focus": focus})
+		return
+	}
+
 	size, offset := pageBounds(c)
 	db := datasource.GetMasterDb()
 	var total int64
@@ -124,8 +163,13 @@ func serveSkyBirdImage(c *gin.Context, activeOnly bool) {
 		c.Status(http.StatusNotFound)
 		return
 	}
-	// Match the upload path exactly, including legacy paths without a leading slash.
-	c.File(setting.Conf.Profile + path)
+	// Revalidate on every reuse so hidden artwork stops being served immediately.
+	c.Header("Cache-Control", "private, no-cache")
+	filename := setting.Conf.Profile + path
+	if c.Query("size") == "flight" {
+		filename = skyThumbnail(filename)
+	}
+	c.File(filename)
 }
 
 func toggleSkyLike(c *gin.Context) {
@@ -237,4 +281,89 @@ func reviewSkyBirdStatus(c *gin.Context) {
 	}
 	result, err := datasource.GetMasterDb().Exec("UPDATE market_sky_bird SET status=? WHERE id=?", input.Status, c.Param("id"))
 	changed(c, result, err)
+}
+
+// Serialize generation to bound decoding memory; existing files bypass the lock.
+var skyThumbnailMu sync.Mutex
+
+func skyThumbnail(source string) string {
+	target := source + ".flight-384.png"
+	if _, err := os.Stat(target); err == nil {
+		return target
+	}
+	skyThumbnailMu.Lock()
+	defer skyThumbnailMu.Unlock()
+	if _, err := os.Stat(target); err == nil {
+		return target
+	}
+	f, err := os.Open(source)
+	if err != nil {
+		return source
+	}
+	defer f.Close()
+	cfg, err := png.DecodeConfig(f)
+	if err != nil || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > 2200 || cfg.Height > 1500 {
+		return source
+	}
+	if _, err = f.Seek(0, 0); err != nil {
+		return source
+	}
+	original, err := png.Decode(f)
+	if err != nil {
+		return source
+	}
+	w, h := cfg.Width, cfg.Height
+	if w > 384 || h > 384 {
+		if w >= h {
+			h = skyMaxOne(h * 384 / w)
+			w = 384
+		} else {
+			w = skyMaxOne(w * 384 / h)
+			h = 384
+		}
+	}
+	resized := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			resized.Set(x, y, original.At(x*cfg.Width/w, y*cfg.Height/h))
+		}
+	}
+	tmp, err := os.CreateTemp("", "sky-thumbnail-*.png")
+	if err != nil {
+		return source
+	}
+	name := tmp.Name()
+	defer os.Remove(name)
+	err = png.Encode(tmp, resized)
+	closeErr := tmp.Close()
+	if err != nil || closeErr != nil {
+		return source
+	}
+	// Create beside the original to permit atomic rename across filesystems.
+	data, err := os.ReadFile(name)
+	if err != nil {
+		return source
+	}
+	out, err := os.CreateTemp(filepath.Dir(source), ".sky-thumb-*")
+	if err != nil {
+		return source
+	}
+	outName := out.Name()
+	defer os.Remove(outName)
+	_, err = out.Write(data)
+	closeErr = out.Close()
+	if err != nil || closeErr != nil {
+		return source
+	}
+	if os.Rename(outName, target) != nil {
+		return source
+	}
+	return target
+}
+
+func skyMaxOne(n int) int {
+	if n < 1 {
+		return 1
+	}
+	return n
 }
